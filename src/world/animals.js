@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { POND, ZONES, GUARDIAN, SEA_LEVEL } from './zoo.js';
 import { makeGuardianMesh } from './guardian.js';
 import { makeStoneGuardianMesh } from './stoneGuardian.js';
+import { MAGIC_FOREST, MAGIC_POND } from './magicForest.js';
 
 // Simple low-poly "voxel style" animal models built from boxes, matching
 // the blocky look of the terrain.
@@ -265,6 +266,74 @@ function makeStarfish() {
   return group;
 }
 
+// ----------------------------------------------------------- Magic Forest ---
+
+// A frog with a pair of small, fey wings so it flits and glides low over
+// the Magic Forest's glowing pond instead of just hopping along the bank.
+function makeWingedFrog() {
+  const group = new THREE.Group();
+  const skin = 0x58b368;
+  const skinDark = 0x2e7d32;
+  const wingColor = 0xb48bdc;
+
+  const body = box(0.42, 0.28, 0.5, skin, 0, 0.3, 0);
+  const head = box(0.36, 0.26, 0.28, skin, 0, 0.42, 0.28);
+  const eyeL = box(0.08, 0.08, 0.08, 0xffffff, -0.11, 0.56, 0.38);
+  const eyeR = box(0.08, 0.08, 0.08, 0xffffff, 0.11, 0.56, 0.38);
+  const legs = legsAt(
+    [[0.26, 0.16, -0.18], [-0.26, 0.16, -0.18], [0.2, 0.14, 0.18], [-0.2, 0.14, 0.18]],
+    0.14, 0.16, 0.18, skinDark,
+  );
+  const wingL = box(0.32, 0.02, 0.22, wingColor, 0.26, 0.4, -0.08);
+  const wingR = box(0.32, 0.02, 0.22, wingColor, -0.26, 0.4, -0.08);
+
+  group.add(body, head, eyeL, eyeR, ...legs, wingL, wingR);
+  group.userData.legs = legs;
+  group.userData.wings = [wingL, wingR];
+  return group;
+}
+
+// The Magic Forest's purple dragon: a low-poly wyvern of violet scales
+// that circles high above the clearing's treetops.
+function makePurpleDragon() {
+  const group = new THREE.Group();
+  const scale = 0x8e3bdb;
+  const scaleDark = 0x5a1fa0;
+  const belly = 0xcdb0ef;
+  const horn = 0xe8dcff;
+  const eye = 0xffe066;
+
+  const body = box(1.3, 0.75, 0.95, scale, 0, 0, 0);
+  const bellyBox = box(1.0, 0.3, 0.8, belly, 0, -0.3, 0);
+  const neck = box(0.4, 0.4, 0.5, scale, 0.85, 0.25, 0);
+  const head = box(0.5, 0.42, 0.6, scale, 1.35, 0.35, 0);
+  const snout = box(0.28, 0.22, 0.3, scaleDark, 1.68, 0.28, 0);
+  const hornL = box(0.07, 0.3, 0.07, horn, 1.3, 0.65, 0.14);
+  const hornR = box(0.07, 0.3, 0.07, horn, 1.3, 0.65, -0.14);
+  const eyeL = box(0.07, 0.07, 0.07, eye, 1.5, 0.45, 0.22);
+  const eyeR = box(0.07, 0.07, 0.07, eye, 1.5, 0.45, -0.22);
+
+  const tail1 = box(0.4, 0.35, 0.4, scale, -0.85, -0.05, 0);
+  const tail2 = box(0.3, 0.26, 0.3, scale, -1.3, -0.15, 0);
+  const tail3 = box(0.2, 0.18, 0.2, scaleDark, -1.65, -0.22, 0);
+
+  const wingL = box(1.3, 0.05, 0.7, scaleDark, 0.1, 0.35, 0.75);
+  const wingR = box(1.3, 0.05, 0.7, scaleDark, 0.1, 0.35, -0.75);
+
+  const legs = legsAt(
+    [[0.45, -0.45, 0.35], [0.45, -0.45, -0.35], [-0.35, -0.45, 0.35], [-0.35, -0.45, -0.35]],
+    0.18, 0.5, 0.18, scale,
+  );
+
+  group.add(
+    body, bellyBox, neck, head, snout, hornL, hornR, eyeL, eyeR,
+    tail1, tail2, tail3, wingL, wingR, ...legs,
+  );
+  group.userData.legs = legs;
+  group.userData.wings = [wingL, wingR];
+  return group;
+}
+
 function makeJellyfish() {
   const group = new THREE.Group();
   const dome = box(0.4, 0.22, 0.4, 0xdba0e0, 0, 0.3, 0);
@@ -310,6 +379,9 @@ export const ANIMAL_TYPES = {
   whale: { build: makeWhale, speed: 0.6, scale: 1, movement: 'underwater', depth: 3, minRadius: 0, maxRadius: 9 },
   starfish: { build: makeStarfish, speed: 0.15, scale: 1, movement: 'underwater', depth: 5.5, minRadius: 3, maxRadius: 13 },
   jellyfish: { build: makeJellyfish, speed: 0.5, scale: 1, movement: 'surfaceDeep', minRadius: 2, maxRadius: 14 },
+  // Magic Forest
+  wingedFrog: { build: makeWingedFrog, speed: 1.3, scale: 1, movement: 'flying', wanderRadius: 16, hover: [0.4, 1.8] },
+  purpleDragon: { build: makePurpleDragon, speed: 2.0, scale: 1.4, movement: 'flying', wanderRadius: 32, hover: [8, 16] },
 };
 
 /**
@@ -481,6 +553,23 @@ export class AnimalManager {
     this._spawnNear('centipede', ZONES.ratInsect.x, ZONES.ratInsect.z, 3, 9);
     this._spawnNear('caterpillar', ZONES.ratInsect.x, ZONES.ratInsect.z, 3, 9);
     this._spawnNear('ant', ZONES.ratInsect.x, ZONES.ratInsect.z, 6, 7);
+  }
+
+  /** Populates the Magic Forest clearing: winged frogs flitting low over
+   * its glowing purple pond, and a couple of purple dragons circling high
+   * above the whole clearing. Called separately from spawnZoo() since the
+   * clearing is only reachable by warp pad. */
+  spawnMagicForest() {
+    const frogCount = 5;
+    for (let i = 0; i < frogCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = MAGIC_POND.radius - 2 + Math.random() * 8;
+      const x = MAGIC_POND.x + Math.cos(angle) * dist;
+      const z = MAGIC_POND.z + Math.sin(angle) * dist;
+      this.animals.push(new Animal('wingedFrog', this.world, this.scene, x, z));
+    }
+
+    this._spawnNear('purpleDragon', MAGIC_FOREST.x, MAGIC_FOREST.z, 2, 12);
   }
 
   _spawnRing(type, minRadius, maxRadius, count) {

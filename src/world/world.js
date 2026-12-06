@@ -138,6 +138,20 @@ export class World {
     }
   }
 
+  /** Synchronously streams in every chunk needed around a given world
+   * position and builds all of their meshes before returning, the same way
+   * main.js primes the world around the player's initial spawn point. Used
+   * right before teleporting the player (e.g. a warp pad) so they land on
+   * solid, fully-meshed ground instead of falling through an empty chunk
+   * for a frame or two. */
+  ensureLoadedAt(worldX, worldZ) {
+    const cx = Math.floor(worldX / CHUNK_SIZE_X);
+    const cz = Math.floor(worldZ / CHUNK_SIZE_Z);
+    this.streamChunks(cx, cz);
+    this.lastPlayerChunk = { cx, cz };
+    while (this.buildQueue.length > 0) this.processBuildQueue();
+  }
+
   /** Height of the highest solid block at a given world x/z, used to spawn
    * the player safely above the terrain. */
   getSurfaceHeight(worldX, worldZ) {

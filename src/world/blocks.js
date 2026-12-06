@@ -44,6 +44,15 @@ export const BLOCK = {
   STONEG_BODY_LIGHT: 28,
   STONEG_CRYSTAL: 29,
   STONEG_CRYSTAL_DARK: 30,
+  // Magic Forest: a distant, fey clearing reached by warp pad (see
+  // world/magicForest.js). Purple-leaved trees and a glowing enchanted
+  // pond, kept separate from the natural-terrain palette above.
+  MAGIC_LEAVES: 31,
+  WATER_PURPLE: 32,
+  // The warp pad platform itself: a plain violet paving stone plus a
+  // brighter glowing "core" block for the center tile and corner beacons.
+  WARP_PAD: 33,
+  WARP_PAD_CORE: 34,
 };
 
 // top, bottom, side
@@ -227,6 +236,30 @@ export const BLOCK_DATA = {
   [BLOCK.STONEG_CRYSTAL_DARK]: {
     name: 'Stone Guardian Crystal (shade)',
     colors: colorSet(0x2a9a80, 0x2a9a80, 0x22816b),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.MAGIC_LEAVES]: {
+    name: 'Magic Leaves',
+    colors: colorSet(0x8e3bdb, 0x8e3bdb, 0x7a2fc2),
+    solid: true,
+    transparent: true,
+  },
+  [BLOCK.WATER_PURPLE]: {
+    name: 'Enchanted Water',
+    colors: colorSet(0x9b3fe0, 0x9b3fe0, 0x9b3fe0),
+    solid: false,
+    transparent: true,
+  },
+  [BLOCK.WARP_PAD]: {
+    name: 'Warp Pad',
+    colors: colorSet(0x6a2fb0, 0x4a2080, 0x5a2590),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.WARP_PAD_CORE]: {
+    name: 'Warp Pad Core',
+    colors: colorSet(0xe0b8ff, 0xcf9ef5, 0xd4a8ff),
     solid: true,
     transparent: false,
   },

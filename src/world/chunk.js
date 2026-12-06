@@ -160,7 +160,10 @@ export class Chunk {
           if (id === BLOCK.AIR) continue;
 
           const data = BLOCK_DATA[id];
-          const builder = id === BLOCK.WATER ? water : solid;
+          // Any non-solid block (water, and anything like it — e.g. the
+          // Magic Forest's purple water) goes in the alpha-blended "water"
+          // mesh instead of the opaque one.
+          const builder = data.solid === false ? water : solid;
           const thisTransparent = isTransparent(id);
 
           for (const face of FACES) {

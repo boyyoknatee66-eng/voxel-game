@@ -15,6 +15,16 @@ import {
   distanceToIsland,
 } from './zoo.js';
 import { getStatueVoxels, STATUE_HALF_SPAN } from './statue.js';
+import {
+  MAGIC_FOREST,
+  MAGIC_FOREST_MARGIN,
+  MAGIC_FOREST_HEIGHT,
+  MAGIC_POND,
+  WARP_PAD_ZOO,
+  WARP_PAD_FOREST,
+  WARP_PAD_FOOTPRINT,
+  distanceToMagicForest,
+} from './magicForest.js';
 
 export { ISLAND_CENTER };
 
@@ -88,10 +98,26 @@ export function generateChunk(chunk, seed) {
         height = Math.round(height * (1 - flatness) + ISLAND_HEIGHT * flatness);
       }
 
+      // Blend toward the flat Magic Forest clearing, far off on its own.
+      const distToMagicForest = distanceToMagicForest(wx, wz);
+      if (distToMagicForest < MAGIC_FOREST.radius + MAGIC_FOREST_MARGIN) {
+        const flatness = 1 - smoothstep(MAGIC_FOREST.radius, MAGIC_FOREST.radius + MAGIC_FOREST_MARGIN, distToMagicForest);
+        height = Math.round(height * (1 - flatness) + MAGIC_FOREST_HEIGHT * flatness);
+      }
+
       // Carve the central pond basin into the (now flat) island.
       const distToPond = Math.hypot(wx - POND.x, wz - POND.z);
       if (distToPond < POND.radius + POND_MARGIN) {
         const pondFactor = 1 - smoothstep(POND.radius, POND.radius + POND_MARGIN, distToPond);
+        height = Math.round(height * (1 - pondFactor) + POND_FLOOR * pondFactor);
+      }
+
+      // Carve the Magic Forest's glowing purple pond the same way.
+      let waterIsMagic = false;
+      const distToMagicPond = Math.hypot(wx - MAGIC_POND.x, wz - MAGIC_POND.z);
+      if (distToMagicPond < MAGIC_POND.radius + POND_MARGIN) {
+        waterIsMagic = true;
+        const pondFactor = 1 - smoothstep(MAGIC_POND.radius, MAGIC_POND.radius + POND_MARGIN, distToMagicPond);
         height = Math.round(height * (1 - pondFactor) + POND_FLOOR * pondFactor);
       }
 
@@ -116,16 +142,19 @@ export function generateChunk(chunk, seed) {
         chunk.setBlock(x, y, z, block);
       }
 
+      const waterBlock = waterIsMagic ? BLOCK.WATER_PURPLE : BLOCK.WATER;
       for (let y = height + 1; y <= SEA_LEVEL; y++) {
-        chunk.setBlock(x, y, z, BLOCK.WATER);
+        chunk.setBlock(x, y, z, waterBlock);
       }
     }
   }
 
   scatterTrees(chunk, heights, wx0, wz0);
   plantZooTrees(chunk, heights, wx0, wz0);
+  scatterMagicTrees(chunk, heights, wx0, wz0);
   buildGate(chunk, wx0, wz0);
   buildStatue(chunk, wx0, wz0);
+  buildWarpPads(chunk, wx0, wz0);
 
   chunk.dirty = true;
 }
@@ -144,6 +173,9 @@ function scatterTrees(chunk, heights, wx0, wz0) {
       // No randomly-scattered trees anywhere near the zoo island — its
       // trees are all planted deliberately by zone (see plantZooTrees).
       if (distanceToIsland(wx, wz) < ISLAND_RADIUS + ISLAND_MARGIN) continue;
+      // Same for the Magic Forest clearing — its purple trees are planted
+      // separately by scatterMagicTrees, so ordinary oaks don't creep in.
+      if (distanceToMagicForest(wx, wz) < MAGIC_FOREST.radius + MAGIC_FOREST_MARGIN) continue;
 
       const height = heights[x][z];
       if (height <= SEA_LEVEL + 1) continue; // no trees on beaches/underwater
@@ -225,6 +257,8 @@ const TREE_SPECIES = {
   mango: { wood: BLOCK.WOOD, leaves: BLOCK.MANGO_LEAVES, trunkHeight: [3, 5], canopy: 'round' },
   mangosteen: { wood: BLOCK.WOOD, leaves: BLOCK.MANGOSTEEN_LEAVES, trunkHeight: [3, 4], canopy: 'round' },
   coconut: { wood: BLOCK.PALM_WOOD, leaves: BLOCK.PALM_LEAVES, trunkHeight: [5, 7], canopy: 'palm' },
+  // The Magic Forest's trees: ordinary bark, but glowing purple leaves.
+  magic: { wood: BLOCK.WOOD, leaves: BLOCK.MAGIC_LEAVES, trunkHeight: [4, 6], canopy: 'round' },
 };
 
 function plantTree(chunk, x, baseY, z, species = 'oak') {
@@ -333,6 +367,63 @@ function buildStatue(chunk, wx0, wz0) {
     if (ly < 0 || ly >= CHUNK_SIZE_Y) continue;
     chunk.setBlock(lx, ly, lz, block);
   }
+}
+
+// Scatters purple-leaved trees across the Magic Forest clearing, the same
+// way scatterTrees() scatters oaks across the wilds — but confined to the
+// clearing's interior, and kept clear of the glowing pond and the warp pad
+// so nothing grows in awkward places.
+function scatterMagicTrees(chunk, heights, wx0, wz0) {
+  for (let x = 2; x < CHUNK_SIZE_X - 2; x++) {
+    for (let z = 2; z < CHUNK_SIZE_Z - 2; z++) {
+      const wx = wx0 + x;
+      const wz = wz0 + z;
+
+      if (distanceToMagicForest(wx, wz) >= MAGIC_FOREST.radius - 2) continue;
+      if (Math.hypot(wx - MAGIC_POND.x, wz - MAGIC_POND.z) < MAGIC_POND.radius + 3) continue;
+      if (Math.hypot(wx - WARP_PAD_FOREST.x, wz - WARP_PAD_FOREST.z) < WARP_PAD_FOOTPRINT + 3) continue;
+
+      const height = heights[x][z];
+      if (height <= SEA_LEVEL + 1) continue;
+
+      const roll = hashToUnit(wx, wz, 7);
+      if (roll > 0.05) continue;
+
+      plantTree(chunk, x, height + 1, z, 'magic');
+    }
+  }
+}
+
+// Builds one warp pad's physical platform: a (2*footprint+1)^2 square of
+// paving with a glowing core tile at the center, plus a glowing beacon at
+// each corner standing one block taller. Like buildGate/buildStatue, each
+// voxel is placed via its own world-to-local conversion so the pad renders
+// correctly even if it straddles a chunk boundary.
+function buildWarpPad(chunk, wx0, wz0, center, baseY) {
+  const half = WARP_PAD_FOOTPRINT;
+  for (let dx = -half; dx <= half; dx++) {
+    for (let dz = -half; dz <= half; dz++) {
+      const lx = center.x + dx - wx0;
+      const lz = center.z + dz - wz0;
+      if (lx < 0 || lx >= CHUNK_SIZE_X || lz < 0 || lz >= CHUNK_SIZE_Z) continue;
+      const isCore = dx === 0 && dz === 0;
+      chunk.setBlock(lx, baseY, lz, isCore ? BLOCK.WARP_PAD_CORE : BLOCK.WARP_PAD);
+    }
+  }
+  for (const [dx, dz] of [[-half, -half], [-half, half], [half, -half], [half, half]]) {
+    const lx = center.x + dx - wx0;
+    const lz = center.z + dz - wz0;
+    if (lx < 0 || lx >= CHUNK_SIZE_X || lz < 0 || lz >= CHUNK_SIZE_Z) continue;
+    chunk.setBlock(lx, baseY + 1, lz, BLOCK.WARP_PAD_CORE);
+  }
+}
+
+// The pair of linked warp pads: one in the zoo's Burrow & Bug Garden, one
+// on the Magic Forest's pond shore (see world/magicForest.js). Both sit on
+// their zone's flat anchor height, like the gate/statue above.
+function buildWarpPads(chunk, wx0, wz0) {
+  buildWarpPad(chunk, wx0, wz0, WARP_PAD_ZOO, ISLAND_HEIGHT + 1);
+  buildWarpPad(chunk, wx0, wz0, WARP_PAD_FOREST, MAGIC_FOREST_HEIGHT + 1);
 }
 
 // Note: the forest guardian (the second landmark) is no longer baked into
