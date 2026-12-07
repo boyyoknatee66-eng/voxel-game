@@ -294,8 +294,10 @@ function makeWingedFrog() {
 }
 
 // The Magic Forest's purple dragon: a low-poly wyvern of violet scales
-// that circles high above the clearing's treetops.
-function makePurpleDragon() {
+// that circles high above the clearing's treetops. Exported so
+// world/babyDragon.js can reuse the same model (scaled down) for a
+// hatched, tamed baby dragon.
+export function makePurpleDragon() {
   const group = new THREE.Group();
   const scale = 0x8e3bdb;
   const scaleDark = 0x5a1fa0;

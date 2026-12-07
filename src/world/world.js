@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Chunk, CHUNK_SIZE_X, CHUNK_SIZE_Y, CHUNK_SIZE_Z } from './chunk.js';
-import { BLOCK } from './blocks.js';
+import { BLOCK, BLOCK_DATA, isSolid } from './blocks.js';
 import { generateChunk } from './terrain.js';
 
 function chunkKey(cx, cz) {
@@ -185,7 +185,10 @@ export class World {
       const bz = Math.floor(pz);
 
       const id = this.getBlock(bx, by, bz);
-      if (id !== BLOCK.AIR && id !== BLOCK.WATER) {
+      // Liquids (water, and anything like it) are see-through and
+      // walk-through, so the ray passes through them the same as air —
+      // only a solid block stops it and counts as a hit.
+      if (id !== BLOCK.AIR && isSolid(id)) {
         return {
           block: { x: bx, y: by, z: bz },
           placeAt: lastEmpty,
@@ -193,6 +196,31 @@ export class World {
         };
       }
       lastEmpty = { x: bx, y: by, z: bz };
+    }
+    return null;
+  }
+
+  /**
+   * Finds the first liquid block (water, purple water, ...) along a ray,
+   * stopping early if a solid block is in the way first — you can't scoop
+   * water through a wall. Used by the water bucket. Returns
+   * { x, y, z, id } or null.
+   */
+  sampleLiquid(origin, direction, maxDistance = 6) {
+    const dir = direction.clone().normalize();
+    const step = 0.05;
+
+    for (let t = 0; t < maxDistance; t += step) {
+      const bx = Math.floor(origin.x + dir.x * t);
+      const by = Math.floor(origin.y + dir.y * t);
+      const bz = Math.floor(origin.z + dir.z * t);
+
+      const id = this.getBlock(bx, by, bz);
+      if (id === BLOCK.AIR) continue;
+
+      const data = BLOCK_DATA[id];
+      if (data && data.solid === false) return { x: bx, y: by, z: bz, id };
+      return null;
     }
     return null;
   }

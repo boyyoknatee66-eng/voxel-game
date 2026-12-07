@@ -10,9 +10,12 @@ export function isTouchDevice() {
 const JOYSTICK_RADIUS = 55; // px the knob can travel from center before clamping
 
 export class TouchControls {
-  constructor(player, interaction) {
+  // dragonActions (optional): { feed(), toggleFollow(), toggleMount() },
+  // for the feed/follow/ride buttons — mirrors the F/T/R keys on desktop.
+  constructor(player, interaction, dragonActions = {}) {
     this.player = player;
     this.interaction = interaction;
+    this.dragonActions = dragonActions;
 
     this.joystick = document.getElementById('joystick');
     this.knob = document.getElementById('joystick-knob');
@@ -20,6 +23,9 @@ export class TouchControls {
     this.btnJump = document.getElementById('btn-jump');
     this.btnPlace = document.getElementById('btn-place');
     this.btnBreak = document.getElementById('btn-break');
+    this.btnFeed = document.getElementById('btn-feed');
+    this.btnFollow = document.getElementById('btn-follow');
+    this.btnRide = document.getElementById('btn-ride');
 
     this.joystickTouchId = null;
     this.joystickCenter = { x: 0, y: 0 };
@@ -160,5 +166,9 @@ export class TouchControls {
     );
     bind(this.btnBreak, () => this.interaction.breakBlock());
     bind(this.btnPlace, () => this.interaction.placeBlock());
+
+    bind(this.btnFeed, () => this.dragonActions.feed?.());
+    bind(this.btnFollow, () => this.dragonActions.toggleFollow?.());
+    bind(this.btnRide, () => this.dragonActions.toggleMount?.());
   }
 }

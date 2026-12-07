@@ -53,6 +53,27 @@ export const BLOCK = {
   // brighter glowing "core" block for the center tile and corner beacons.
   WARP_PAD: 33,
   WARP_PAD_CORE: 34,
+  // A placeable, glowing purple crystal — paired with purple water (see
+  // WATER_PURPLE above) to hatch a dragon egg (world/dragonEgg.js).
+  CRYSTAL_PURPLE: 35,
+};
+
+// Non-block hotbar entries: tools/objects placed or used in a way that
+// isn't just "fill this voxel with this id" (see player/interaction.js).
+export const ITEM = {
+  DRAGON_EGG: 1001,
+  BUCKET: 1002,
+};
+
+export const ITEM_DATA = {
+  [ITEM.DRAGON_EGG]: {
+    name: 'Dragon Egg',
+    color: 0xf0e6ff,
+  },
+  [ITEM.BUCKET]: {
+    name: 'Bucket',
+    color: 0xb0b0ba,
+  },
 };
 
 // top, bottom, side
@@ -263,6 +284,12 @@ export const BLOCK_DATA = {
     solid: true,
     transparent: false,
   },
+  [BLOCK.CRYSTAL_PURPLE]: {
+    name: 'Purple Crystal',
+    colors: colorSet(0xb066ff, 0x8a3fe0, 0x9f52f2),
+    solid: true,
+    transparent: false,
+  },
 };
 
 export function isSolid(blockId) {
@@ -277,13 +304,23 @@ export function isTransparent(blockId) {
   return data ? data.transparent : false;
 }
 
-// Blocks the hotbar lets the player place, in order.
+// What the hotbar lets the player place or use, in order. Each entry is
+// either a placeable block ({ kind: 'block', id: a BLOCK.* id }) or a
+// special tool/object ({ kind: 'item', id: an ITEM.* id }) whose effect is
+// handled by player/interaction.js instead of a plain setBlock. Slots 1-9
+// map to keys 1-9 and the 10th slot maps to the "0" key.
+const block = (id) => ({ kind: 'block', id });
+const item = (id) => ({ kind: 'item', id });
+
 export const HOTBAR = [
-  BLOCK.GRASS,
-  BLOCK.DIRT,
-  BLOCK.STONE,
-  BLOCK.WOOD,
-  BLOCK.LEAVES,
-  BLOCK.SAND,
-  BLOCK.SNOW,
+  block(BLOCK.GRASS),
+  block(BLOCK.DIRT),
+  block(BLOCK.STONE),
+  block(BLOCK.WOOD),
+  block(BLOCK.LEAVES),
+  block(BLOCK.SAND),
+  block(BLOCK.SNOW),
+  block(BLOCK.CRYSTAL_PURPLE),
+  item(ITEM.DRAGON_EGG),
+  item(ITEM.BUCKET),
 ];

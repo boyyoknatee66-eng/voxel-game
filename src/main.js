@@ -6,11 +6,14 @@ import { TouchControls, isTouchDevice } from './player/touch-controls.js';
 import { AnimalManager } from './world/animals.js';
 import { SPAWN_POINT } from './world/zoo.js';
 import { WARP_LINKS, WARP_PAD_RADIUS } from './world/magicForest.js';
+import { EggManager } from './world/dragonEgg.js';
+import { BabyDragonManager } from './world/babyDragon.js';
 
 const app = document.getElementById('app');
 const overlay = document.getElementById('overlay');
 const statsEl = document.getElementById('stats');
 const toastEl = document.getElementById('toast');
+const dragonHintEl = document.getElementById('dragon-hint');
 
 // --- Renderer / scene / camera -------------------------------------------
 
@@ -165,7 +168,142 @@ world.processBuildQueue();
 while (world.buildQueue.length > 0) world.processBuildQueue();
 player.spawnAt(SPAWN_POINT.x, SPAWN_POINT.z);
 
-const interaction = new Interaction(scene, camera, world, renderer.domElement);
+// --- Dragon eggs & baby dragons ------------------------------------------
+// A dragon egg (placed from the hotbar) hatches once a purple crystal and
+// purple water both sit near it long enough (see world/dragonEgg.js). The
+// hatched baby dragon (world/babyDragon.js) can then be fed, told to
+// follow, or ridden.
+
+const eggManager = new EggManager(world, scene);
+const dragonManager = new BabyDragonManager(world, scene);
+
+const interaction = new Interaction(scene, camera, world, renderer.domElement, {
+  showToast,
+  onPlaceEgg: (x, y, z) => eggManager.placeEgg(x, y, z),
+  canInteract: () => !dragonManager.isRiding(),
+});
+
+function findDragonNearPlayer() {
+  return dragonManager.findNearby(player.position, 6);
+}
+
+function feedNearestDragon() {
+  if (dragonManager.isRiding()) return;
+  const dragon = findDragonNearPlayer();
+  if (!dragon) {
+    showToast('ไม่มีลูกมังกรอยู่ใกล้ๆ');
+    return;
+  }
+  const msg = dragon.feed(player.position);
+  if (msg) showToast(msg);
+}
+
+function toggleFollowNearestDragon() {
+  if (dragonManager.isRiding()) return;
+  const dragon = findDragonNearPlayer();
+  if (!dragon) {
+    showToast('ไม่มีลูกมังกรอยู่ใกล้ๆ');
+    return;
+  }
+  if (dragon.mode === 'follow') {
+    dragon.setMode('wander');
+    showToast('ลูกมังกรสีม่วงจะเดินเล่นอิสระ');
+  } else {
+    dragon.setMode('follow');
+    showToast('ลูกมังกรสีม่วงจะบินตามคุณ');
+  }
+}
+
+function toggleMountNearestDragon() {
+  if (dragonManager.isRiding()) {
+    const dragon = dragonManager.riding;
+    dragonManager.dismount();
+    player.position.copy(dragon.position);
+    player.velocity.set(0, 0, 0);
+    camera.position.copy(player.position);
+    showToast('ลงจากหลังมังกรแล้ว');
+    return;
+  }
+  const dragon = findDragonNearPlayer();
+  if (!dragon) {
+    showToast('ไม่มีลูกมังกรอยู่ใกล้ๆ');
+    return;
+  }
+  dragonManager.mount(dragon);
+  showToast('ขี่ลูกมังกรสีม่วง! บินด้วย WASD, Space ขึ้น, Shift ลง');
+}
+
+window.addEventListener('keydown', (e) => {
+  if (!player.isActive()) return;
+  if (e.code === 'KeyF') feedNearestDragon();
+  else if (e.code === 'KeyT') toggleFollowNearestDragon();
+  else if (e.code === 'KeyR') toggleMountNearestDragon();
+});
+
+function updateDragonHint() {
+  if (dragonManager.isRiding()) {
+    dragonHintEl.textContent = 'กำลังขี่มังกร — กด R เพื่อลงจากหลังมังกร';
+    dragonHintEl.classList.add('visible');
+    return;
+  }
+  const dragon = findDragonNearPlayer();
+  if (!dragon) {
+    dragonHintEl.classList.remove('visible');
+    return;
+  }
+  const followLabel = dragon.mode === 'follow' ? 'หยุดบินตาม' : 'บินตามฉัน';
+  dragonHintEl.textContent = `F ป้อนอาหาร | T สั่ง${followLabel} | R ขี่มังกร`;
+  dragonHintEl.classList.add('visible');
+}
+
+// Flies the ridden dragon from WASD + mouse look instead of the normal
+// on-foot player movement: forward/back/strafe follow the camera exactly
+// (so looking up/down climbs/dives), Space climbs and Shift descends, and
+// the player's position/camera are slaved to the dragon each frame.
+const _rideForward = new THREE.Vector3();
+const _rideRight = new THREE.Vector3();
+const _rideMove = new THREE.Vector3();
+const _rideUp = new THREE.Vector3(0, 1, 0);
+
+function updateRiding(dt) {
+  const dragon = dragonManager.riding;
+  if (!dragon) return;
+
+  camera.getWorldDirection(_rideForward);
+  _rideRight.crossVectors(_rideForward, _rideUp).negate();
+
+  _rideMove.set(0, 0, 0);
+  if (player.keys.forward) _rideMove.add(_rideForward);
+  if (player.keys.back) _rideMove.sub(_rideForward);
+  if (player.keys.right) _rideMove.add(_rideRight);
+  if (player.keys.left) _rideMove.sub(_rideRight);
+  if (player.touchAxis.x !== 0 || player.touchAxis.y !== 0) {
+    _rideMove.addScaledVector(_rideForward, player.touchAxis.y);
+    _rideMove.addScaledVector(_rideRight, player.touchAxis.x);
+  }
+  if (_rideMove.lengthSq() > 1) _rideMove.normalize();
+
+  const speed = 9;
+  dragon.position.addScaledVector(_rideMove, speed * dt);
+  if (player.keys.jump) dragon.position.y += 6 * dt;
+  if (player.keys.sprint) dragon.position.y -= 6 * dt;
+
+  // Keeps the dragon (and its rider) from sinking into the terrain.
+  const floor = world.getSurfaceHeight(Math.floor(dragon.position.x), Math.floor(dragon.position.z)) + 0.6;
+  if (dragon.position.y < floor) dragon.position.y = floor;
+
+  const flatForward = _rideForward.clone();
+  flatForward.y = 0;
+  if (flatForward.lengthSq() > 0.0001) {
+    flatForward.normalize();
+    dragon.heading = Math.atan2(flatForward.x, flatForward.z);
+  }
+  dragon.tickRiddenVisual(dt);
+
+  player.position.copy(dragon.position);
+  player.velocity.set(0, 0, 0);
+  camera.position.copy(player.position);
+}
 
 // --- Animals -----------------------------------------------------------
 // The full zoo: land animals in their exhibit zones around the pond,
@@ -184,7 +322,11 @@ const touch = isTouchDevice();
 if (touch) {
   document.body.classList.add('touch-mode');
   // eslint-disable-next-line no-new
-  new TouchControls(player, interaction);
+  new TouchControls(player, interaction, {
+    feed: feedNearestDragon,
+    toggleFollow: toggleFollowNearestDragon,
+    toggleMount: toggleMountNearestDragon,
+  });
 }
 
 // --- Start overlay ---------------------------------------------------------
@@ -214,21 +356,38 @@ const clock = new THREE.Clock();
 let frameCount = 0;
 let fpsAccum = 0;
 let fps = 0;
+const _playerForward = new THREE.Vector3();
 
 function animate() {
   requestAnimationFrame(animate);
 
   const dt = Math.min(clock.getDelta(), 0.1);
+  const riding = dragonManager.isRiding();
 
   if (player.isActive()) {
-    player.update(dt);
-    interaction.update();
+    if (riding) {
+      updateRiding(dt);
+    } else {
+      player.update(dt);
+      interaction.update();
+    }
   }
 
   world.update(player.position);
   animals.update(dt);
 
-  if (player.isActive()) updateWarpPads(dt);
+  camera.getWorldDirection(_playerForward);
+  dragonManager.update(dt, player.position, _playerForward);
+  eggManager.update(dt, {
+    onCrack: (msg) => showToast(msg),
+    onHatch: (x, y, z) => {
+      dragonManager.spawnAt(x, y, z);
+      showToast('ไข่มังกรฟักออกมาแล้ว! มีลูกมังกรสีม่วงเกิดใหม่');
+    },
+  });
+  if (player.isActive()) updateDragonHint();
+
+  if (player.isActive() && !riding) updateWarpPads(dt);
 
   // Sweeps the sun across the sky and fades the lighting/sky colors between
   // day and night; also keeps the sun's shadow frustum following the

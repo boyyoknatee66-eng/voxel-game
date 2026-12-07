@@ -133,6 +133,25 @@
         opacity: 1;
         transform: translate(-50%, 0);
       }
+      #dragon-hint {
+        position: absolute;
+        bottom: 68px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #fff;
+        background: rgba(20, 10, 35, 0.6);
+        padding: 6px 14px;
+        border-radius: 6px;
+        font-size: 12px;
+        letter-spacing: 0.2px;
+        pointer-events: none;
+        z-index: 20;
+        display: none;
+        white-space: nowrap;
+      }
+      #dragon-hint.visible {
+        display: block;
+      }
       #stats {
         position: absolute;
         top: 8px;
@@ -219,6 +238,21 @@
         width: 64px;
         height: 64px;
       }
+      #btn-feed, #btn-follow, #btn-ride {
+        width: 54px;
+        height: 54px;
+        font-size: 20px;
+        right: max(24px, env(safe-area-inset-right));
+      }
+      #btn-feed {
+        bottom: max(200px, calc(env(safe-area-inset-bottom) + 200px));
+      }
+      #btn-follow {
+        bottom: max(262px, calc(env(safe-area-inset-bottom) + 262px));
+      }
+      #btn-ride {
+        bottom: max(324px, calc(env(safe-area-inset-bottom) + 324px));
+      }
     </style>
   </head>
   <body>
@@ -228,17 +262,20 @@
         <p class="mouse-only">
           Click to play. WASD to move, Space to jump, Shift to sprint.<br />
           Left click to break a block, right click to place one.<br />
-          1-7 to pick a block, Esc to release the mouse.
+          1-9 and 0 to pick a slot, Esc to release the mouse.<br />
+          Near a baby dragon: F to feed, T to toggle follow, R to mount/dismount.
         </p>
         <p class="touch-only">
           แตะหน้าจอเพื่อเริ่มเล่น<br />
           จอยสติ๊กซ้ายล่าง = เดิน &nbsp;|&nbsp; ลากหน้าจอ = มองรอบตัว<br />
           ปุ่ม ⛏ = ทุบบล็อก &nbsp;|&nbsp; ปุ่ม ➕ = วางบล็อก &nbsp;|&nbsp; ปุ่ม JUMP = กระโดด<br />
-          แตะช่องด้านล่างเพื่อเลือกชนิดบล็อก
+          แตะช่องด้านล่างเพื่อเลือกชนิดบล็อก<br />
+          ใกล้ลูกมังกร: 🍖 ให้อาหาร &nbsp;|&nbsp; 🐾 สั่งบินตาม &nbsp;|&nbsp; 🐉 ขี่/ลงจากมังกร
         </p>
       </div>
       <div id="crosshair"></div>
       <div id="toast"></div>
+      <div id="dragon-hint"></div>
       <div id="stats"></div>
       <div id="hud"></div>
 
@@ -248,6 +285,9 @@
         <button id="btn-jump" class="touch-btn">JUMP</button>
         <button id="btn-place" class="touch-btn">➕</button>
         <button id="btn-break" class="touch-btn">⛏</button>
+        <button id="btn-feed" class="touch-btn">🍖</button>
+        <button id="btn-follow" class="touch-btn">🐾</button>
+        <button id="btn-ride" class="touch-btn">🐉</button>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
