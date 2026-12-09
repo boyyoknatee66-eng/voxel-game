@@ -165,6 +165,18 @@
         line-height: 1.5;
         z-index: 20;
       }
+      #minimap {
+        position: absolute;
+        top: max(8px, env(safe-area-inset-top));
+        right: max(8px, env(safe-area-inset-right));
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.6);
+        background: #0b1026;
+        pointer-events: none;
+        z-index: 20;
+      }
 
       /* ===== Touch controls ===== */
       #touch-controls {
@@ -263,20 +275,26 @@
           Click to play. WASD to move, Space to jump, Shift to sprint.<br />
           Left click to break a block, right click to place one.<br />
           1-9 and 0 to pick a slot, Esc to release the mouse.<br />
-          Near a baby dragon: F to feed, T to toggle follow, R to mount/dismount.
+          Near a baby dragon: F to feed, T to toggle follow, R to mount/dismount.<br />
+          Place a glowstone block to light up the dark. Place a knight statue on
+          stone or in water to awaken a guardian. Dig dirt for a chance at an
+          earthworm.
         </p>
         <p class="touch-only">
           แตะหน้าจอเพื่อเริ่มเล่น<br />
           จอยสติ๊กซ้ายล่าง = เดิน &nbsp;|&nbsp; ลากหน้าจอ = มองรอบตัว<br />
           ปุ่ม ⛏ = ทุบบล็อก &nbsp;|&nbsp; ปุ่ม ➕ = วางบล็อก &nbsp;|&nbsp; ปุ่ม JUMP = กระโดด<br />
           แตะช่องด้านล่างเพื่อเลือกชนิดบล็อก<br />
-          ใกล้ลูกมังกร: 🍖 ให้อาหาร &nbsp;|&nbsp; 🐾 สั่งบินตาม &nbsp;|&nbsp; 🐉 ขี่/ลงจากมังกร
+          ใกล้ลูกมังกร: 🍖 ให้อาหาร &nbsp;|&nbsp; 🐾 สั่งบินตาม &nbsp;|&nbsp; 🐉 ขี่/ลงจากมังกร<br />
+          วางบล็อกแสงเพื่อส่องสว่างในที่มืด วางรูปปั้นอัศวินบนหินหรือในน้ำเพื่อปลุกให้ปกป้องคุณ
+          ขุดดินมีโอกาสเจอไส้เดือน
         </p>
       </div>
       <div id="crosshair"></div>
       <div id="toast"></div>
       <div id="dragon-hint"></div>
       <div id="stats"></div>
+      <canvas id="minimap" width="150" height="150"></canvas>
       <div id="hud"></div>
 
       <div id="touch-controls">

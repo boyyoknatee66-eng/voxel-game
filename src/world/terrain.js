@@ -155,6 +155,12 @@ export function generateChunk(chunk, seed) {
   buildGate(chunk, wx0, wz0);
   buildStatue(chunk, wx0, wz0);
   buildWarpPads(chunk, wx0, wz0);
+  // Runs last so grass/flowers never sprout on top of a structure voxel
+  // placed by any of the functions above (gate pillars, the statue, warp
+  // pad paving) — by this point every cell any of them claimed is already
+  // non-air, so the "is the cell above still air?" check below correctly
+  // skips them.
+  scatterGroundCover(chunk, heights, wx0, wz0);
 
   chunk.dirty = true;
 }
@@ -424,6 +430,38 @@ function buildWarpPad(chunk, wx0, wz0, center, baseY) {
 function buildWarpPads(chunk, wx0, wz0) {
   buildWarpPad(chunk, wx0, wz0, WARP_PAD_ZOO, ISLAND_HEIGHT + 1);
   buildWarpPad(chunk, wx0, wz0, WARP_PAD_FOREST, MAGIC_FOREST_HEIGHT + 1);
+}
+
+// Covers ordinary grass with tall grass, flowers and sunflowers across the
+// entire world (not excluded from the zoo island or Magic Forest the way
+// trees are — the request was for ground cover everywhere). One hash roll
+// per column picks at most one piece of cover, so they never overlap:
+// tall grass is common, flowers are less common, sunflowers are rare. Skips
+// anything that isn't a plain grass-topped column with open air above it
+// (so it never grows over paths, sand/snow, pond edges, or — since this
+// runs last — gate/statue/warp-pad voxels).
+function scatterGroundCover(chunk, heights, wx0, wz0) {
+  for (let x = 0; x < CHUNK_SIZE_X; x++) {
+    for (let z = 0; z < CHUNK_SIZE_Z; z++) {
+      const wx = wx0 + x;
+      const wz = wz0 + z;
+      const height = heights[x][z];
+      if (height > CHUNK_SIZE_Y - 2) continue;
+
+      const top = chunk.getBlock(x, height, z);
+      if (top !== BLOCK.GRASS) continue;
+      if (chunk.getBlock(x, height + 1, z) !== BLOCK.AIR) continue;
+
+      const roll = hashToUnit(wx, wz, 13);
+      let cover = null;
+      if (roll < 0.32) cover = BLOCK.TALL_GRASS;
+      else if (roll < 0.32 + 0.05) cover = BLOCK.FLOWER;
+      else if (roll < 0.32 + 0.05 + 0.02) cover = BLOCK.SUNFLOWER;
+      if (!cover) continue;
+
+      chunk.setBlock(x, height + 1, z, cover);
+    }
+  }
 }
 
 // Note: the forest guardian (the second landmark) is no longer baked into

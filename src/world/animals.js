@@ -179,6 +179,24 @@ function makeCaterpillar() {
   return group;
 }
 
+// An earthworm: not a zoo exhibit insect (it's not spawned in the rat &
+// insect garden with the butterflies/centipedes/ants/caterpillars above) —
+// instead it's a rare find while digging dirt, spawned ad hoc right where
+// the dirt was broken (see player/interaction.js's onDigDirt hook and
+// main.js). A simple pinkish-brown segmented tube, low to the ground.
+function makeEarthworm() {
+  const group = new THREE.Group();
+  const pink = 0xc98a7a;
+  const pinkDark = 0xa8664f;
+  const segments = [];
+  for (let i = 0; i < 6; i++) {
+    const y = 0.035 + (i % 2 === 0 ? 0.01 : 0);
+    segments.push(box(0.09, 0.07, 0.1, i % 3 === 0 ? pinkDark : pink, 0, y, -0.25 + i * 0.1));
+  }
+  group.add(...segments);
+  return group;
+}
+
 function makeAnt() {
   const group = new THREE.Group();
   const black = 0x1a1a1a;
@@ -375,6 +393,9 @@ export const ANIMAL_TYPES = {
   centipede: { build: makeCentipede, speed: 0.6, scale: 1, movement: 'ground', wanderRadius: 3 },
   caterpillar: { build: makeCaterpillar, speed: 0.25, scale: 1, movement: 'ground', wanderRadius: 2 },
   ant: { build: makeAnt, speed: 1.0, scale: 1, movement: 'ground', wanderRadius: 3 },
+  // Found by digging dirt, not placed in the insect garden with the rest —
+  // see makeEarthworm() above and AnimalManager.spawnEarthwormAt() below.
+  earthworm: { build: makeEarthworm, speed: 0.35, scale: 1, movement: 'ground', wanderRadius: 2.5 },
   // Aquatic
   frog: { build: makeFrog, speed: 1.1, scale: 1, movement: 'ground', wanderRadius: 5 },
   crab: { build: makeCrab, speed: 0.9, scale: 1, movement: 'ground', wanderRadius: 4 },
@@ -604,7 +625,31 @@ export class AnimalManager {
     }
   }
 
+  // Spawns a single earthworm right where a dirt block was just dug up
+  // (see player/interaction.js's onDigDirt hook / main.js). Unlike the
+  // zoo's insects, this isn't tied to any zone — it can turn up anywhere
+  // dirt gets dug.
+  spawnEarthwormAt(x, z) {
+    const worm = new Animal('earthworm', this.world, this.scene, x + 0.5, z + 0.5);
+    // A short lifespan so digging lots of dirt doesn't leave an
+    // ever-growing trail of worms behind — it wriggles off after a bit,
+    // unlike the zoo's permanent exhibit animals.
+    worm.lifespan = 25 + Math.random() * 15;
+    this.animals.push(worm);
+    return worm;
+  }
+
   update(dt) {
-    for (const animal of this.animals) animal.update(dt);
+    for (let i = this.animals.length - 1; i >= 0; i--) {
+      const animal = this.animals[i];
+      animal.update(dt);
+      if (animal.lifespan != null) {
+        animal.lifespan -= dt;
+        if (animal.lifespan <= 0) {
+          animal.dispose();
+          this.animals.splice(i, 1);
+        }
+      }
+    }
   }
 }

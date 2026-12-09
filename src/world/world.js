@@ -22,6 +22,9 @@ export class World {
     // Limits how many chunk (re)builds happen per frame to avoid hitches.
     this.maxBuildsPerFrame = 2;
     this.buildQueue = [];
+    // Real THREE.PointLights for every placed glow block (see
+    // blocks.js's BLOCK_DATA[...].light), keyed by "x,y,z" world position.
+    this.lights = new Map();
   }
 
   getOrCreateChunk(cx, cz) {
@@ -65,6 +68,7 @@ export class World {
     if (!chunk) return;
     chunk.setBlock(lx, worldY, lz, id);
     this.queueRebuild(chunk);
+    this._updateLightAt(worldX, worldY, worldZ, id);
 
     // If the edited block is on a chunk border, the neighboring chunk's
     // mesh also needs rebuilding since its culled faces may now differ.
@@ -82,6 +86,50 @@ export class World {
   queueRebuild(chunk) {
     chunk.dirty = true;
     if (!this.buildQueue.includes(chunk)) this.buildQueue.push(chunk);
+  }
+
+  // Adds/removes a real point light at a block position whenever a glowing
+  // block (e.g. BLOCK.GLOWSTONE) is placed or broken, so it actually lights
+  // up its surroundings in the dark instead of just looking bright itself.
+  _updateLightAt(worldX, worldY, worldZ, id) {
+    const key = `${worldX},${worldY},${worldZ}`;
+    const existing = this.lights.get(key);
+    if (existing) {
+      this.scene.remove(existing);
+      this.lights.delete(key);
+    }
+
+    const data = BLOCK_DATA[id];
+    const lightDef = data && data.light;
+    if (!lightDef) return;
+
+    const light = new THREE.PointLight(
+      lightDef.color ?? 0xffffff,
+      lightDef.intensity ?? 1,
+      lightDef.distance ?? 10,
+      lightDef.decay ?? 2,
+    );
+    light.position.set(worldX + 0.5, worldY + 0.5, worldZ + 0.5);
+    this.scene.add(light);
+    this.lights.set(key, light);
+  }
+
+  // Removes any glow-block lights that fall inside a chunk about to be
+  // unloaded, so they don't keep shining as "ghost lights" once the chunk
+  // (and its placed blocks) regenerate fresh on reload — matching this
+  // engine's existing behavior that player edits don't persist past the
+  // view distance.
+  _removeLightsInChunk(cx, cz) {
+    if (this.lights.size === 0) return;
+    const x0 = cx * CHUNK_SIZE_X;
+    const z0 = cz * CHUNK_SIZE_Z;
+    for (const [key, light] of this.lights) {
+      const [lx, , lz] = key.split(',').map(Number);
+      if (lx >= x0 && lx < x0 + CHUNK_SIZE_X && lz >= z0 && lz < z0 + CHUNK_SIZE_Z) {
+        this.scene.remove(light);
+        this.lights.delete(key);
+      }
+    }
   }
 
   /** Call every frame: streams chunks in/out around the player and builds
@@ -115,6 +163,7 @@ export class World {
     for (const [key, chunk] of this.chunks) {
       if (!needed.has(key)) {
         chunk.dispose();
+        this._removeLightsInChunk(chunk.cx, chunk.cz);
         this.chunks.delete(key);
         const idx = this.buildQueue.indexOf(chunk);
         if (idx !== -1) this.buildQueue.splice(idx, 1);
@@ -129,11 +178,13 @@ export class World {
       if (!this.chunks.has(chunkKey(chunk.cx, chunk.cz))) continue;
       if (chunk.solidMesh) this.scene.remove(chunk.solidMesh);
       if (chunk.waterMesh) this.scene.remove(chunk.waterMesh);
+      if (chunk.decorMesh) this.scene.remove(chunk.decorMesh);
 
       chunk.buildMesh();
 
       if (chunk.solidMesh) this.scene.add(chunk.solidMesh);
       if (chunk.waterMesh) this.scene.add(chunk.waterMesh);
+      if (chunk.decorMesh) this.scene.add(chunk.decorMesh);
       builds++;
     }
   }

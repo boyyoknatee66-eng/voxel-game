@@ -8,12 +8,16 @@ import { SPAWN_POINT } from './world/zoo.js';
 import { WARP_LINKS, WARP_PAD_RADIUS } from './world/magicForest.js';
 import { EggManager } from './world/dragonEgg.js';
 import { BabyDragonManager } from './world/babyDragon.js';
+import { KnightStatueManager } from './world/knightStatue.js';
+import { BLOCK, BLOCK_DATA } from './world/blocks.js';
 
 const app = document.getElementById('app');
 const overlay = document.getElementById('overlay');
 const statsEl = document.getElementById('stats');
 const toastEl = document.getElementById('toast');
 const dragonHintEl = document.getElementById('dragon-hint');
+const minimapCanvas = document.getElementById('minimap');
+const minimapCtx = minimapCanvas.getContext('2d');
 
 // --- Renderer / scene / camera -------------------------------------------
 
@@ -177,9 +181,44 @@ player.spawnAt(SPAWN_POINT.x, SPAWN_POINT.z);
 const eggManager = new EggManager(world, scene);
 const dragonManager = new BabyDragonManager(world, scene);
 
+// --- Knight statues -------------------------------------------------------
+// A knight statue (placed from the hotbar) stays a plain decoration unless
+// it's awakened by where it lands: on stone it becomes a Stone Knight that
+// guards the player, in water a Water Knight that guards the player and can
+// warp short distances to catch up (see world/knightStatue.js).
+
+const knightManager = new KnightStatueManager(world, scene);
+
+function placeKnightStatue(x, y, z, belowId, liquidId) {
+  if (liquidId != null) {
+    knightManager.placeWaterGuardian(x, y, z);
+    showToast('รูปปั้นอัศวินตื่นขึ้น กลายเป็นอัศวินน้ำที่ปกป้องคุณ!');
+  } else if (belowId === BLOCK.STONE) {
+    knightManager.placeStoneGuardian(x, y, z);
+    showToast('รูปปั้นอัศวินตื่นขึ้น กลายเป็นอัศวินหินที่ปกป้องคุณ!');
+  } else {
+    knightManager.placeInert(x, y, z);
+  }
+  return true;
+}
+
+// --- Earthworms ------------------------------------------------------------
+// Digging dirt has a small chance of turning up an earthworm right where it
+// was dug (see player/interaction.js's onDigDirt hook) — it's never placed
+// in the insect/bug zone the way the zoo's other bugs are.
+const EARTHWORM_DIG_CHANCE = 0.12;
+
+function onDigDirt(x, y, z) {
+  if (Math.random() > EARTHWORM_DIG_CHANCE) return;
+  animals.spawnEarthwormAt(x, z);
+  showToast('ขุดเจอไส้เดือน!');
+}
+
 const interaction = new Interaction(scene, camera, world, renderer.domElement, {
   showToast,
   onPlaceEgg: (x, y, z) => eggManager.placeEgg(x, y, z),
+  onPlaceStatue: placeKnightStatue,
+  onDigDirt,
   canInteract: () => !dragonManager.isRiding(),
 });
 
@@ -313,6 +352,64 @@ const animals = new AnimalManager(world, scene);
 animals.spawnZoo();
 animals.spawnMagicForest();
 
+// --- Minimap -----------------------------------------------------------
+// A small top-down map of the area around the player, resampled a few
+// times a second (sampling the actual world blocks is cheap but not quite
+// free, so it isn't worth doing every single frame) rather than built from
+// a static image.
+
+const MINIMAP_RADIUS = 40; // blocks sampled in each direction from the player
+const MINIMAP_SIZE = minimapCanvas.width;
+const MINIMAP_SCALE = MINIMAP_SIZE / (MINIMAP_RADIUS * 2);
+const _mapForward = new THREE.Vector3();
+let minimapTimer = 0;
+
+function blockColorCss(id) {
+  const data = BLOCK_DATA[id];
+  if (!data) return '#000';
+  return `#${data.colors.top.toString(16).padStart(6, '0')}`;
+}
+
+function renderMinimap() {
+  const cx = Math.floor(player.position.x);
+  const cz = Math.floor(player.position.z);
+
+  minimapCtx.fillStyle = '#0b1026';
+  minimapCtx.fillRect(0, 0, MINIMAP_SIZE, MINIMAP_SIZE);
+
+  for (let dx = -MINIMAP_RADIUS; dx < MINIMAP_RADIUS; dx++) {
+    for (let dz = -MINIMAP_RADIUS; dz < MINIMAP_RADIUS; dz++) {
+      const wx = cx + dx;
+      const wz = cz + dz;
+      const h = world.getSurfaceHeight(wx, wz);
+      if (h <= 0) continue;
+      const topId = world.getBlock(wx, h - 1, wz);
+      if (topId === BLOCK.AIR) continue;
+      minimapCtx.fillStyle = blockColorCss(topId);
+      const px = (dx + MINIMAP_RADIUS) * MINIMAP_SCALE;
+      const pz = (dz + MINIMAP_RADIUS) * MINIMAP_SCALE;
+      minimapCtx.fillRect(px, pz, Math.ceil(MINIMAP_SCALE), Math.ceil(MINIMAP_SCALE));
+    }
+  }
+
+  // The player's own arrow marker, always pinned to the center and rotated
+  // to match where the camera is actually looking.
+  camera.getWorldDirection(_mapForward);
+  const heading = Math.atan2(_mapForward.x, _mapForward.z);
+  minimapCtx.save();
+  minimapCtx.translate(MINIMAP_SIZE / 2, MINIMAP_SIZE / 2);
+  minimapCtx.rotate(heading);
+  minimapCtx.fillStyle = '#ffffff';
+  minimapCtx.beginPath();
+  minimapCtx.moveTo(0, -7);
+  minimapCtx.lineTo(5, 6);
+  minimapCtx.lineTo(0, 3);
+  minimapCtx.lineTo(-5, 6);
+  minimapCtx.closePath();
+  minimapCtx.fill();
+  minimapCtx.restore();
+}
+
 // --- Touch support (phones/tablets, including iPad) ------------------------
 // There's no mouse or keyboard on these devices, so pointer lock never
 // applies. Instead, tapping the overlay just starts the game, and an
@@ -375,6 +472,7 @@ function animate() {
 
   world.update(player.position);
   animals.update(dt);
+  knightManager.update(dt, player.position);
 
   camera.getWorldDirection(_playerForward);
   dragonManager.update(dt, player.position, _playerForward);
@@ -397,6 +495,12 @@ function animate() {
   if (toastTimer > 0) {
     toastTimer -= dt;
     if (toastTimer <= 0) toastEl.classList.remove('visible');
+  }
+
+  minimapTimer -= dt;
+  if (minimapTimer <= 0) {
+    minimapTimer = 0.4;
+    renderMinimap();
   }
 
   renderer.render(scene, camera);

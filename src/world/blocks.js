@@ -56,6 +56,16 @@ export const BLOCK = {
   // A placeable, glowing purple crystal — paired with purple water (see
   // WATER_PURPLE above) to hatch a dragon egg (world/dragonEgg.js).
   CRYSTAL_PURPLE: 35,
+  // A placeable block that lights up the dark (see the `light` data field
+  // below and World's point-light management in world/world.js).
+  GLOWSTONE: 36,
+  // Ground-cover decorations, rendered as X-shaped cross sprites instead of
+  // full cubes (see the `cross` data field and chunk.js's decor mesh
+  // bucket). Scattered across every grassy column in the world during
+  // terrain generation (see terrain.js's scatterGroundCover).
+  TALL_GRASS: 37,
+  FLOWER: 38,
+  SUNFLOWER: 39,
 };
 
 // Non-block hotbar entries: tools/objects placed or used in a way that
@@ -63,6 +73,11 @@ export const BLOCK = {
 export const ITEM = {
   DRAGON_EGG: 1001,
   BUCKET: 1002,
+  // A gray knight statue. Placing it on stone awakens a Stone Knight that
+  // guards the player; placing it in water awakens a Water Knight that
+  // guards the player and can warp to catch up (see
+  // world/knightStatue.js). Placed anywhere else, it stays an inert statue.
+  KNIGHT_STATUE: 1003,
 };
 
 export const ITEM_DATA = {
@@ -73,6 +88,10 @@ export const ITEM_DATA = {
   [ITEM.BUCKET]: {
     name: 'Bucket',
     color: 0xb0b0ba,
+  },
+  [ITEM.KNIGHT_STATUE]: {
+    name: 'Knight Statue',
+    color: 0x9aa0a6,
   },
 };
 
@@ -290,6 +309,38 @@ export const BLOCK_DATA = {
     solid: true,
     transparent: false,
   },
+  [BLOCK.GLOWSTONE]: {
+    name: 'Glowstone',
+    colors: colorSet(0xfff2b0, 0xe8d27a, 0xfff0a0),
+    solid: true,
+    transparent: false,
+    // Picked up by World to spawn a real THREE.PointLight centered on the
+    // block (see world/world.js's _updateLightAt).
+    light: { color: 0xffe9a3, intensity: 1.6, distance: 13 },
+  },
+  [BLOCK.TALL_GRASS]: {
+    name: 'Tall Grass',
+    colors: colorSet(0x6fae3f, 0x6fae3f, 0x6fae3f),
+    solid: false,
+    transparent: true,
+    // Rendered as an X of two crossed quads instead of a cube — see
+    // chunk.js's buildMesh / decor mesh bucket.
+    cross: true,
+  },
+  [BLOCK.FLOWER]: {
+    name: 'Flower',
+    colors: colorSet(0xe0485a, 0xe0485a, 0xe0485a),
+    solid: false,
+    transparent: true,
+    cross: true,
+  },
+  [BLOCK.SUNFLOWER]: {
+    name: 'Sunflower',
+    colors: colorSet(0xf0c419, 0xf0c419, 0xf0c419),
+    solid: false,
+    transparent: true,
+    cross: true,
+  },
 };
 
 export function isSolid(blockId) {
@@ -321,6 +372,8 @@ export const HOTBAR = [
   block(BLOCK.SAND),
   block(BLOCK.SNOW),
   block(BLOCK.CRYSTAL_PURPLE),
+  block(BLOCK.GLOWSTONE),
   item(ITEM.DRAGON_EGG),
   item(ITEM.BUCKET),
+  item(ITEM.KNIGHT_STATUE),
 ];

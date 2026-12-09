@@ -15,8 +15,14 @@ export class Interaction {
     this.world = world;
     this.domElement = domElement;
     // hooks.onPlaceEgg(x, y, z): called when the dragon egg item is used.
+    // hooks.onPlaceStatue(x, y, z, belowId, standingInLiquid): called when
+    // the knight statue item is used; belowId is the block the statue
+    // would stand on and standingInLiquid is the liquid block id if it's
+    // being placed into a body of liquid instead (or null).
+    // hooks.onDigDirt(x, y, z): called whenever a dirt block is broken
+    // (earthworms turn up at random while digging dirt).
     // hooks.showToast(text): called for brief on-screen messages (bucket
-    // fill/empty, egg placed). Both optional.
+    // fill/empty, egg placed, statue awakened). All optional.
     this.hooks = hooks;
 
     this.selectedIndex = 0;
@@ -136,7 +142,9 @@ export class Interaction {
     if (this.hooks.canInteract && !this.hooks.canInteract()) return;
     if (!this.lookResult) return;
     const { x, y, z } = this.lookResult.block;
+    const brokenId = this.lookResult.id;
     this.world.setBlock(x, y, z, BLOCK.AIR);
+    if (brokenId === BLOCK.DIRT) this.hooks.onDigDirt?.(x, y, z);
   }
 
   placeBlock() {
@@ -154,6 +162,7 @@ export class Interaction {
   _useItem(entry) {
     if (entry.id === ITEM.BUCKET) this._useBucket();
     else if (entry.id === ITEM.DRAGON_EGG) this._placeEgg();
+    else if (entry.id === ITEM.KNIGHT_STATUE) this._placeKnightStatue();
   }
 
   // An empty bucket aimed at any liquid (water, purple water, ...) scoops
@@ -185,5 +194,29 @@ export class Interaction {
     const { x, y, z } = this.lookResult.placeAt;
     const placed = this.hooks.onPlaceEgg?.(x, y, z);
     if (placed) this.hooks.showToast?.('วางไข่มังกรแล้ว');
+  }
+
+  // Awakening depends on where the statue ends up: aimed at a liquid
+  // surface (even past the max reach of a normal solid raycast — see
+  // World.sampleLiquid, the same helper the bucket uses), it goes into the
+  // water and wakes a Water Knight; otherwise it's placed on solid ground
+  // like a normal block, and wakes a Stone Knight only if that ground is
+  // plain stone, else it just stands there as an inert statue.
+  _placeKnightStatue() {
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const origin = this.camera.getWorldPosition(new THREE.Vector3());
+    const liquid = this.world.sampleLiquid(origin, dir, 6);
+    if (liquid) {
+      this.hooks.onPlaceStatue?.(liquid.x, liquid.y, liquid.z, null, liquid.id);
+      this.hooks.showToast?.('วางรูปปั้นอัศวินลงในน้ำ');
+      return;
+    }
+
+    if (!this.lookResult) return;
+    const { x, y, z } = this.lookResult.placeAt;
+    const belowId = this.world.getBlock(x, y - 1, z);
+    this.hooks.onPlaceStatue?.(x, y, z, belowId, null);
+    this.hooks.showToast?.('วางรูปปั้นอัศวินแล้ว');
   }
 }

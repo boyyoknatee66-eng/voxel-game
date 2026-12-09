@@ -104,6 +104,7 @@ export class Chunk {
 
     this.solidMesh = null;
     this.waterMesh = null;
+    this.decorMesh = null;
     this.dirty = true;
   }
 
@@ -152,6 +153,7 @@ export class Chunk {
   buildMesh() {
     const solid = createMeshBuilder();
     const water = createMeshBuilder();
+    const decor = createCrossMeshBuilder();
 
     for (let x = 0; x < this.sizeX; x++) {
       for (let y = 0; y < this.sizeY; y++) {
@@ -160,6 +162,15 @@ export class Chunk {
           if (id === BLOCK.AIR) continue;
 
           const data = BLOCK_DATA[id];
+
+          // Ground-cover decorations (flowers, grass, ...) aren't cubes at
+          // all — skip the whole face-culling loop below and emit an
+          // X-shaped sprite instead.
+          if (data.cross) {
+            decor.addCross(x, y, z, data.colors.top);
+            continue;
+          }
+
           // Any non-solid block (water, and anything like it — e.g. the
           // Magic Forest's purple water) goes in the alpha-blended "water"
           // mesh instead of the opaque one.
@@ -191,23 +202,26 @@ export class Chunk {
 
     this.solidMesh = solid.toMesh(false);
     this.waterMesh = water.toMesh(true);
+    this.decorMesh = decor.toMesh();
 
     const wx = this.worldX();
     const wz = this.worldZ();
     if (this.solidMesh) this.solidMesh.position.set(wx, 0, wz);
     if (this.waterMesh) this.waterMesh.position.set(wx, 0, wz);
+    if (this.decorMesh) this.decorMesh.position.set(wx, 0, wz);
 
     this.dirty = false;
   }
 
   dispose() {
-    for (const mesh of [this.solidMesh, this.waterMesh]) {
+    for (const mesh of [this.solidMesh, this.waterMesh, this.decorMesh]) {
       if (!mesh) continue;
       mesh.geometry.dispose();
       if (mesh.parent) mesh.parent.remove(mesh);
     }
     this.solidMesh = null;
     this.waterMesh = null;
+    this.decorMesh = null;
   }
 }
 
@@ -251,6 +265,66 @@ function createMeshBuilder() {
 
       const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = !transparent;
+      mesh.receiveShadow = true;
+      return mesh;
+    },
+  };
+}
+
+// Small helper that accumulates two intersecting diagonal quads (an "X")
+// per ground-cover block, for flowers/grass/etc. Unlike the cube builders
+// above, this isn't face-culled against neighbors (a cross sprite has no
+// "inside" to hide) and is opaque + double-sided since there's no
+// texture/alpha channel to fade out — just a solid-colored silhouette.
+function createCrossMeshBuilder() {
+  const positions = [];
+  const normals = [];
+  const colors = [];
+  const indices = [];
+  let vertexCount = 0;
+
+  // Two diagonal planes, each spanning corner-to-corner of the cell, from
+  // the ground (y=0) up to a little short of a full block tall.
+  const CROSS_HEIGHT = 0.85;
+  const PLANES = [
+    [[0, 0, 0], [1, 0, 1], [1, CROSS_HEIGHT, 1], [0, CROSS_HEIGHT, 0]],
+    [[1, 0, 0], [0, 0, 1], [0, CROSS_HEIGHT, 1], [1, CROSS_HEIGHT, 0]],
+  ];
+
+  return {
+    addCross(x, y, z, hexColor) {
+      _color.setHex(hexColor);
+      for (const corners of PLANES) {
+        for (const corner of corners) {
+          positions.push(x + corner[0], y + corner[1], z + corner[2]);
+          normals.push(0, 1, 0); // unused for lighting-free lambert lookalike, but keeps the attribute present
+          colors.push(_color.r, _color.g, _color.b);
+        }
+        // Both faces of each quad so the sprite reads correctly from any
+        // angle without relying on DoubleSide alone reordering winding.
+        indices.push(
+          vertexCount, vertexCount + 1, vertexCount + 2,
+          vertexCount, vertexCount + 2, vertexCount + 3,
+        );
+        vertexCount += 4;
+      }
+    },
+    toMesh() {
+      if (positions.length === 0) return null;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+
+      const material = new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       return mesh;
     },
