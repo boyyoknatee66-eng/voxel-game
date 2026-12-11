@@ -78,6 +78,12 @@ export const ITEM = {
   // guards the player and can warp to catch up (see
   // world/knightStatue.js). Placed anywhere else, it stays an inert statue.
   KNIGHT_STATUE: 1003,
+  // An original wristband gadget (own name/design — a teal gem set in a
+  // silver band, not modeled on any existing franchise's device): opens a
+  // menu to pick a form to take (see player/forms in main.js and
+  // player/interaction.js's onOpenFormMenu hook). Switching is instant and
+  // unlimited, with no cooldown.
+  TRANSFORM_DEVICE: 1004,
 };
 
 export const ITEM_DATA = {
@@ -92,6 +98,10 @@ export const ITEM_DATA = {
   [ITEM.KNIGHT_STATUE]: {
     name: 'Knight Statue',
     color: 0x9aa0a6,
+  },
+  [ITEM.TRANSFORM_DEVICE]: {
+    name: 'Transform Band',
+    color: 0x4fd1c5,
   },
 };
 
@@ -376,4 +386,5 @@ export const HOTBAR = [
   item(ITEM.DRAGON_EGG),
   item(ITEM.BUCKET),
   item(ITEM.KNIGHT_STATUE),
+  item(ITEM.TRANSFORM_DEVICE),
 ];

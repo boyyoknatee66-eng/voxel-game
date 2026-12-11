@@ -21,6 +21,8 @@ export class Interaction {
     // being placed into a body of liquid instead (or null).
     // hooks.onDigDirt(x, y, z): called whenever a dirt block is broken
     // (earthworms turn up at random while digging dirt).
+    // hooks.onOpenFormMenu(): called when the transform device item is
+    // used, to show the form-picker menu (see main.js).
     // hooks.showToast(text): called for brief on-screen messages (bucket
     // fill/empty, egg placed, statue awakened). All optional.
     this.hooks = hooks;
@@ -163,6 +165,7 @@ export class Interaction {
     if (entry.id === ITEM.BUCKET) this._useBucket();
     else if (entry.id === ITEM.DRAGON_EGG) this._placeEgg();
     else if (entry.id === ITEM.KNIGHT_STATUE) this._placeKnightStatue();
+    else if (entry.id === ITEM.TRANSFORM_DEVICE) this.hooks.onOpenFormMenu?.();
   }
 
   // An empty bucket aimed at any liquid (water, purple water, ...) scoops

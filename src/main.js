@@ -16,6 +16,8 @@ const overlay = document.getElementById('overlay');
 const statsEl = document.getElementById('stats');
 const toastEl = document.getElementById('toast');
 const dragonHintEl = document.getElementById('dragon-hint');
+const formHintEl = document.getElementById('form-hint');
+const formMenuEl = document.getElementById('form-menu');
 const minimapCanvas = document.getElementById('minimap');
 const minimapCtx = minimapCanvas.getContext('2d');
 
@@ -214,12 +216,80 @@ function onDigDirt(x, y, z) {
   showToast('ขุดเจอไส้เดือน!');
 }
 
+// --- Transform forms --------------------------------------------------
+// The Transform Band (hotbar item) opens a menu to pick a form: plain
+// human, a flying dragon form, or a faster/higher-jumping knight form.
+// Switching is instant and unlimited — no cooldown, no charge count.
+
+const FORM_LABELS = {
+  human: null,
+  dragon: 'ร่างมังกร: WASD บิน, Space ขึ้น, Shift ลง — กดไอเทมสร้อยข้อมือเพื่อเปลี่ยนร่าง',
+  knight: 'ร่างอัศวิน: เคลื่อนที่เร็วขึ้นและกระโดดสูงขึ้น',
+};
+
+let playerForm = 'human';
+let formMenuOpen = false;
+
+function closeFormMenu() {
+  formMenuOpen = false;
+  formMenuEl.classList.remove('visible');
+}
+
+function openFormMenu() {
+  formMenuOpen = true;
+  formMenuEl.classList.add('visible');
+}
+
+function setPlayerForm(form) {
+  if (form === playerForm) {
+    closeFormMenu();
+    return;
+  }
+  playerForm = form;
+  player.velocity.set(0, 0, 0);
+  if (form === 'human') {
+    showToast('กลับเป็นร่างมนุษย์แล้ว');
+  } else if (form === 'dragon') {
+    showToast('แปลงร่างเป็นมังกร! บินได้แล้ว');
+  } else if (form === 'knight') {
+    showToast('แปลงร่างเป็นอัศวิน! เร็วและกระโดดสูงขึ้น');
+  }
+  const hint = FORM_LABELS[form];
+  if (hint) {
+    formHintEl.textContent = hint;
+    formHintEl.classList.add('visible');
+  } else {
+    formHintEl.classList.remove('visible');
+  }
+  closeFormMenu();
+}
+
+for (const optionEl of formMenuEl.querySelectorAll('.form-option')) {
+  optionEl.addEventListener('click', () => setPlayerForm(optionEl.dataset.form));
+  // Touch devices have no pointer lock to worry about, so a direct tap
+  // works immediately; 'click' alone can be sluggish on some mobile
+  // browsers, so touchend covers it too.
+  optionEl.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    setPlayerForm(optionEl.dataset.form);
+  });
+}
+
+window.addEventListener('keydown', (e) => {
+  if (!formMenuOpen || !player.isActive()) return;
+  if (e.code === 'KeyH') setPlayerForm('human');
+  else if (e.code === 'KeyG') setPlayerForm('dragon');
+  else if (e.code === 'KeyK') setPlayerForm('knight');
+  else if (e.code === 'Escape') closeFormMenu();
+});
+
 const interaction = new Interaction(scene, camera, world, renderer.domElement, {
   showToast,
   onPlaceEgg: (x, y, z) => eggManager.placeEgg(x, y, z),
   onPlaceStatue: placeKnightStatue,
   onDigDirt,
-  canInteract: () => !dragonManager.isRiding(),
+  onOpenFormMenu: openFormMenu,
+  canInteract: () => !dragonManager.isRiding() && !formMenuOpen,
 });
 
 function findDragonNearPlayer() {
@@ -344,6 +414,38 @@ function updateRiding(dt) {
   camera.position.copy(player.position);
 }
 
+// Free flight for the player's own Dragon form (see the Transform Band
+// section above) — the same WASD-plus-camera-pitch flying feel as riding a
+// baby dragon (updateRiding above), but moving the player directly instead
+// of a separate mounted entity.
+function updateFreeFlight(dt) {
+  camera.getWorldDirection(_rideForward);
+  _rideRight.crossVectors(_rideForward, _rideUp).negate();
+
+  _rideMove.set(0, 0, 0);
+  if (player.keys.forward) _rideMove.add(_rideForward);
+  if (player.keys.back) _rideMove.sub(_rideForward);
+  if (player.keys.right) _rideMove.add(_rideRight);
+  if (player.keys.left) _rideMove.sub(_rideRight);
+  if (player.touchAxis.x !== 0 || player.touchAxis.y !== 0) {
+    _rideMove.addScaledVector(_rideForward, player.touchAxis.y);
+    _rideMove.addScaledVector(_rideRight, player.touchAxis.x);
+  }
+  if (_rideMove.lengthSq() > 1) _rideMove.normalize();
+
+  const speed = 9;
+  player.position.addScaledVector(_rideMove, speed * dt);
+  if (player.keys.jump) player.position.y += 6 * dt;
+  if (player.keys.sprint) player.position.y -= 6 * dt;
+
+  // Stops the player sinking into the terrain while flying low.
+  const floor = world.getSurfaceHeight(Math.floor(player.position.x), Math.floor(player.position.z)) + 1.0;
+  if (player.position.y < floor) player.position.y = floor;
+
+  player.velocity.set(0, 0, 0);
+  camera.position.copy(player.position);
+}
+
 // --- Animals -----------------------------------------------------------
 // The full zoo: land animals in their exhibit zones around the pond,
 // aquatic animals in the pond, and insects in the garden zone.
@@ -461,9 +563,15 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.1);
   const riding = dragonManager.isRiding();
 
-  if (player.isActive()) {
+  if (player.isActive() && !formMenuOpen) {
     if (riding) {
       updateRiding(dt);
+    } else if (playerForm === 'dragon') {
+      updateFreeFlight(dt);
+      interaction.update();
+    } else if (playerForm === 'knight') {
+      player.update(dt, { speedMultiplier: 1.5, jumpMultiplier: 1.3 });
+      interaction.update();
     } else {
       player.update(dt);
       interaction.update();

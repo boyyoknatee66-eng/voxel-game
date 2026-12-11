@@ -150,8 +150,13 @@ export class Player {
     return false;
   }
 
-  update(dt) {
-    const speed = this.keys.sprint ? SPRINT_SPEED : WALK_SPEED;
+  // options.speedMultiplier/jumpMultiplier (both default 1): scale walking
+  // and jump strength, used by the Knight form (see main.js's form system)
+  // for a faster, higher-jumping movement feel without a separate physics
+  // path.
+  update(dt, options = {}) {
+    const { speedMultiplier = 1, jumpMultiplier = 1 } = options;
+    const speed = (this.keys.sprint ? SPRINT_SPEED : WALK_SPEED) * speedMultiplier;
 
     // Build a movement direction from input, relative to where the camera
     // is facing (flattened onto the XZ plane so looking up/down doesn't
@@ -186,7 +191,7 @@ export class Player {
     if (this.velocity.y < -40) this.velocity.y = -40;
 
     if (this.keys.jump && this.onGround) {
-      this.velocity.y = JUMP_SPEED;
+      this.velocity.y = JUMP_SPEED * jumpMultiplier;
       this.onGround = false;
     }
 
