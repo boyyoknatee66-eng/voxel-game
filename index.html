@@ -52,12 +52,27 @@
         transform: translateX(-50%);
         display: flex;
         gap: 6px;
-        pointer-events: none;
+        /* Needs to receive scroll/touch-drag input itself (not just its
+           slot children) so the overflow below is actually swipeable. */
+        pointer-events: auto;
         z-index: 20;
+        /* The hotbar can hold more slots than fit in one row on a narrow
+           phone screen (see .slot below) — rather than letting the extra
+           slots silently run off the edge of the viewport, let the whole
+           bar scroll sideways so every slot stays reachable by swiping. */
+        max-width: calc(100vw - 16px);
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x;
+        scrollbar-width: none;
+      }
+      #hud::-webkit-scrollbar {
+        display: none;
       }
       .slot {
         width: 40px;
         height: 40px;
+        flex: 0 0 auto;
         border: 2px solid rgba(255, 255, 255, 0.6);
         background: rgba(0, 0, 0, 0.35);
         display: flex;
@@ -68,6 +83,18 @@
         border-radius: 4px;
         pointer-events: auto;
         cursor: pointer;
+      }
+      /* On narrow phone screens, shrink the slots so more of the hotbar is
+         visible at once before the player needs to scroll. */
+      @media (max-width: 520px) {
+        .slot {
+          width: 32px;
+          height: 32px;
+          font-size: 9px;
+        }
+        #hud {
+          gap: 4px;
+        }
       }
       .slot.active {
         border-color: #fff;
