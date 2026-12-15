@@ -21,6 +21,8 @@ export class Interaction {
     // being placed into a body of liquid instead (or null).
     // hooks.onDigDirt(x, y, z): called whenever a dirt block is broken
     // (earthworms turn up at random while digging dirt).
+    // hooks.onBlockBroken(x, y, z, id): called after any block is broken
+    // (used by the Drillmaw form's area-breaking power).
     // hooks.onOpenFormMenu(): called when the transform device item is
     // used, to show the form-picker menu (see main.js).
     // hooks.showToast(text): called for brief on-screen messages (bucket
@@ -147,6 +149,7 @@ export class Interaction {
     const brokenId = this.lookResult.id;
     this.world.setBlock(x, y, z, BLOCK.AIR);
     if (brokenId === BLOCK.DIRT) this.hooks.onDigDirt?.(x, y, z);
+    this.hooks.onBlockBroken?.(x, y, z, brokenId);
   }
 
   placeBlock() {

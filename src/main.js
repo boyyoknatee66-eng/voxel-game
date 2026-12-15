@@ -216,19 +216,53 @@ function onDigDirt(x, y, z) {
   showToast('ขุดเจอไส้เดือน!');
 }
 
+// Drillmaw form's power: every block it breaks takes a 3x3x3 chunk of
+// surrounding blocks out with it, like a drill punching through rock
+// (see onBlockBroken below and the 'drillmaw' case in setPlayerForm).
+const DRILL_RADIUS = 1;
+
+function drillBreakAround(cx, cy, cz) {
+  for (let dx = -DRILL_RADIUS; dx <= DRILL_RADIUS; dx++) {
+    for (let dy = -DRILL_RADIUS; dy <= DRILL_RADIUS; dy++) {
+      for (let dz = -DRILL_RADIUS; dz <= DRILL_RADIUS; dz++) {
+        if (dx === 0 && dy === 0 && dz === 0) continue; // already broken
+        const x = cx + dx, y = cy + dy, z = cz + dz;
+        if (world.getBlock(x, y, z) !== BLOCK.AIR) world.setBlock(x, y, z, BLOCK.AIR);
+      }
+    }
+  }
+}
+
+function onBlockBroken(x, y, z) {
+  if (playerForm === 'drillmaw') drillBreakAround(x, y, z);
+}
+
 // --- Transform forms --------------------------------------------------
 // The Transform Band (hotbar item) opens a menu to pick a form: plain
-// human, a flying dragon form, or a faster/higher-jumping knight form.
-// Switching is instant and unlimited — no cooldown, no charge count.
+// human, a flying dragon form, a faster/higher-jumping knight form, or
+// three original power-type forms of this game's own design (Cosmic,
+// Voltfin, Drillmaw). Switching is instant and unlimited — no cooldown, no
+// charge count — though each form's own special ability (Z / X / breaking
+// blocks) has its own short cooldown so it can't be spammed every frame.
 
 const FORM_LABELS = {
   human: null,
   dragon: 'ร่างมังกร: WASD บิน, Space ขึ้น, Shift ลง — กดไอเทมสร้อยข้อมือเพื่อเปลี่ยนร่าง',
   knight: 'ร่างอัศวิน: เคลื่อนที่เร็วขึ้นและกระโดดสูงขึ้น',
+  cosmic: 'ร่างคอสมิค: บินได้ — กด Z เพื่อหยุดเวลาสิ่งมีชีวิตรอบตัวชั่วคราว',
+  voltfin: 'ร่างโวลต์ฟิน: บินเร็วที่สุด — กด X เพื่อปล่อยแสงไฟฟ้าสว่างวาบรอบตัว',
+  drillmaw: 'ร่างดริลมอว์: แรงและกระโดดสูง — ทุบบล็อกแตกเป็นพื้นที่กว้างรอบจุดที่ทุบ',
 };
+
+const FLIGHT_SPEEDS = { dragon: 9, cosmic: 9, voltfin: 13 };
 
 let playerForm = 'human';
 let formMenuOpen = false;
+let freezeTimer = 0; // > 0 while Cosmic's time-freeze is active
+let freezeCooldown = 0;
+let voltPulseTimer = 0; // > 0 while Voltfin's light pulse is active
+let voltPulseCooldown = 0;
+let voltPulseLight = null;
 
 function closeFormMenu() {
   formMenuOpen = false;
@@ -247,12 +281,25 @@ function setPlayerForm(form) {
   }
   playerForm = form;
   player.velocity.set(0, 0, 0);
+  // Leaving a form mid-ability shouldn't leave its effects dangling.
+  freezeTimer = 0;
+  if (voltPulseLight) {
+    scene.remove(voltPulseLight);
+    voltPulseLight = null;
+  }
+  voltPulseTimer = 0;
   if (form === 'human') {
     showToast('กลับเป็นร่างมนุษย์แล้ว');
   } else if (form === 'dragon') {
     showToast('แปลงร่างเป็นมังกร! บินได้แล้ว');
   } else if (form === 'knight') {
     showToast('แปลงร่างเป็นอัศวิน! เร็วและกระโดดสูงขึ้น');
+  } else if (form === 'cosmic') {
+    showToast('แปลงร่างเป็นคอสมิค! บินได้และหยุดเวลาได้');
+  } else if (form === 'voltfin') {
+    showToast('แปลงร่างเป็นโวลต์ฟิน! บินเร็วและปล่อยไฟฟ้าได้');
+  } else if (form === 'drillmaw') {
+    showToast('แปลงร่างเป็นดริลมอว์! พลังสว่านทำลายบล็อกเป็นวงกว้าง');
   }
   const hint = FORM_LABELS[form];
   if (hint) {
@@ -280,7 +327,34 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH') setPlayerForm('human');
   else if (e.code === 'KeyG') setPlayerForm('dragon');
   else if (e.code === 'KeyK') setPlayerForm('knight');
+  else if (e.code === 'KeyC') setPlayerForm('cosmic');
+  else if (e.code === 'KeyV') setPlayerForm('voltfin');
+  else if (e.code === 'KeyM') setPlayerForm('drillmaw');
   else if (e.code === 'Escape') closeFormMenu();
+});
+
+// Each special-power form's own ability key — only live while that form is
+// active, the menu is closed, and its short cooldown has elapsed.
+const FREEZE_DURATION = 4;
+const FREEZE_COOLDOWN = 6;
+const VOLT_PULSE_DURATION = 1.2;
+const VOLT_PULSE_COOLDOWN = 3;
+
+window.addEventListener('keydown', (e) => {
+  if (formMenuOpen || !player.isActive()) return;
+  if (e.code === 'KeyZ' && playerForm === 'cosmic' && freezeCooldown <= 0) {
+    freezeTimer = FREEZE_DURATION;
+    freezeCooldown = FREEZE_COOLDOWN;
+    showToast('หยุดเวลา! สิ่งมีชีวิตรอบตัวหยุดนิ่งชั่วคราว');
+  } else if (e.code === 'KeyX' && playerForm === 'voltfin' && voltPulseCooldown <= 0) {
+    voltPulseTimer = VOLT_PULSE_DURATION;
+    voltPulseCooldown = VOLT_PULSE_COOLDOWN;
+    if (!voltPulseLight) {
+      voltPulseLight = new THREE.PointLight(0x9fe8ff, 3, 16, 2);
+      scene.add(voltPulseLight);
+    }
+    showToast('ปล่อยไฟฟ้า!');
+  }
 });
 
 const interaction = new Interaction(scene, camera, world, renderer.domElement, {
@@ -288,6 +362,7 @@ const interaction = new Interaction(scene, camera, world, renderer.domElement, {
   onPlaceEgg: (x, y, z) => eggManager.placeEgg(x, y, z),
   onPlaceStatue: placeKnightStatue,
   onDigDirt,
+  onBlockBroken,
   onOpenFormMenu: openFormMenu,
   canInteract: () => !dragonManager.isRiding() && !formMenuOpen,
 });
@@ -418,7 +493,7 @@ function updateRiding(dt) {
 // section above) — the same WASD-plus-camera-pitch flying feel as riding a
 // baby dragon (updateRiding above), but moving the player directly instead
 // of a separate mounted entity.
-function updateFreeFlight(dt) {
+function updateFreeFlight(dt, speed = 9) {
   camera.getWorldDirection(_rideForward);
   _rideRight.crossVectors(_rideForward, _rideUp).negate();
 
@@ -433,7 +508,6 @@ function updateFreeFlight(dt) {
   }
   if (_rideMove.lengthSq() > 1) _rideMove.normalize();
 
-  const speed = 9;
   player.position.addScaledVector(_rideMove, speed * dt);
   if (player.keys.jump) player.position.y += 6 * dt;
   if (player.keys.sprint) player.position.y -= 6 * dt;
@@ -566,11 +640,14 @@ function animate() {
   if (player.isActive() && !formMenuOpen) {
     if (riding) {
       updateRiding(dt);
-    } else if (playerForm === 'dragon') {
-      updateFreeFlight(dt);
+    } else if (playerForm === 'dragon' || playerForm === 'cosmic' || playerForm === 'voltfin') {
+      updateFreeFlight(dt, FLIGHT_SPEEDS[playerForm]);
       interaction.update();
     } else if (playerForm === 'knight') {
       player.update(dt, { speedMultiplier: 1.5, jumpMultiplier: 1.3 });
+      interaction.update();
+    } else if (playerForm === 'drillmaw') {
+      player.update(dt, { speedMultiplier: 1.25, jumpMultiplier: 1.1 });
       interaction.update();
     } else {
       player.update(dt);
@@ -578,12 +655,34 @@ function animate() {
     }
   }
 
+  // Cosmic's time-freeze: while active, every living thing except the
+  // player (and the sun) pauses — animals, awakened knight guardians, and
+  // tamed baby dragons simply skip their update this frame.
+  if (freezeCooldown > 0) freezeCooldown -= dt;
+  const frozen = freezeTimer > 0;
+  if (frozen) freezeTimer -= dt;
+
   world.update(player.position);
-  animals.update(dt);
-  knightManager.update(dt, player.position);
+  if (!frozen) animals.update(dt);
+  if (!frozen) knightManager.update(dt, player.position);
 
   camera.getWorldDirection(_playerForward);
-  dragonManager.update(dt, player.position, _playerForward);
+  if (!frozen) dragonManager.update(dt, player.position, _playerForward);
+
+  // Voltfin's light pulse: a brief, bright point light centered on the
+  // player, then cleaned up once it fades out.
+  if (voltPulseCooldown > 0) voltPulseCooldown -= dt;
+  if (voltPulseTimer > 0) {
+    voltPulseTimer -= dt;
+    if (voltPulseLight) {
+      voltPulseLight.position.copy(player.position);
+      voltPulseLight.intensity = 3 * Math.max(0, voltPulseTimer / VOLT_PULSE_DURATION);
+      if (voltPulseTimer <= 0) {
+        scene.remove(voltPulseLight);
+        voltPulseLight = null;
+      }
+    }
+  }
   eggManager.update(dt, {
     onCrack: (msg) => showToast(msg),
     onHatch: (x, y, z) => {
@@ -598,7 +697,7 @@ function animate() {
   // Sweeps the sun across the sky and fades the lighting/sky colors between
   // day and night; also keeps the sun's shadow frustum following the
   // player so shadows stay sharp without covering the whole world.
-  const dayPhase = updateDayNight(dt, player.position);
+  const dayPhase = updateDayNight(frozen ? 0 : dt, player.position);
 
   if (toastTimer > 0) {
     toastTimer -= dt;

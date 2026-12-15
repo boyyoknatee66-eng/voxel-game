@@ -205,11 +205,16 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 10px;
+        gap: 8px;
         background: rgba(5, 10, 15, 0.7);
         color: #fff;
         text-align: center;
         z-index: 40;
+        /* Six options plus heading/hint can run taller than a short
+           landscape-phone viewport — scroll instead of clipping. */
+        overflow-y: auto;
+        padding: 12px 0;
+        box-sizing: border-box;
       }
       #form-menu.visible {
         display: flex;
@@ -222,7 +227,8 @@
         pointer-events: auto;
         cursor: pointer;
         width: min(320px, 80vw);
-        padding: 12px 16px;
+        padding: 9px 16px;
+        flex: 0 0 auto;
         border-radius: 8px;
         border: 2px solid rgba(255, 255, 255, 0.5);
         background: rgba(255, 255, 255, 0.08);
@@ -369,7 +375,8 @@
           Place a glowstone block to light up the dark. Place a knight statue on
           stone or in water to awaken a guardian. Dig dirt for a chance at an
           earthworm. Use the Transform Band item to pick a form: human,
-          flying dragon, or speedy knight.
+          flying dragon, speedy knight, time-freezing Cosmic, fast-flying
+          electric Voltfin, or area-breaking Drillmaw.
         </p>
         <p class="touch-only">
           แตะหน้าจอเพื่อเริ่มเล่น<br />
@@ -379,7 +386,8 @@
           ใกล้ลูกมังกร: 🍖 ให้อาหาร &nbsp;|&nbsp; 🐾 สั่งบินตาม &nbsp;|&nbsp; 🐉 ขี่/ลงจากมังกร<br />
           วางบล็อกแสงเพื่อส่องสว่างในที่มืด วางรูปปั้นอัศวินบนหินหรือในน้ำเพื่อปลุกให้ปกป้องคุณ
           ขุดดินมีโอกาสเจอไส้เดือน<br />
-          ใช้ไอเทมสร้อยข้อมือแปลงร่างเพื่อเลือกร่าง: มนุษย์ มังกรบินได้ หรืออัศวินที่เร็วขึ้น
+          ใช้ไอเทมสร้อยข้อมือแปลงร่างเพื่อเลือกร่าง: มนุษย์ มังกรบินได้ อัศวินที่เร็วขึ้น
+          คอสมิคที่หยุดเวลาได้ โวลต์ฟินที่บินเร็วที่สุด หรือดริลมอว์ที่ทุบบล็อกเป็นวงกว้าง
         </p>
       </div>
       <div id="crosshair"></div>
@@ -391,6 +399,9 @@
         <div class="form-option" data-form="human"><b>H</b> มนุษย์ (ปกติ)</div>
         <div class="form-option" data-form="dragon"><b>G</b> ร่างมังกร — บินได้</div>
         <div class="form-option" data-form="knight"><b>K</b> ร่างอัศวิน — เร็วและกระโดดสูงขึ้น</div>
+        <div class="form-option" data-form="cosmic"><b>C</b> ร่างคอสมิค — บินได้ + หยุดเวลา (Z)</div>
+        <div class="form-option" data-form="voltfin"><b>V</b> ร่างโวลต์ฟิน — บินเร็วสุด + ปล่อยไฟฟ้า (X)</div>
+        <div class="form-option" data-form="drillmaw"><b>M</b> ร่างดริลมอว์ — แรงสูง + ทุบบล็อกเป็นวงกว้าง</div>
         <p class="hint">กดปุ่มตัวอักษร หรือแตะที่ตัวเลือก &nbsp;|&nbsp; Esc ปิดเมนู</p>
       </div>
       <div id="stats"></div>
