@@ -248,6 +248,11 @@
         opacity: 0.75;
         font-size: 12px;
       }
+      #form-menu-close {
+        text-align: center;
+        opacity: 0.85;
+        margin-top: 4px;
+      }
       #stats {
         position: absolute;
         top: 8px;
@@ -361,6 +366,27 @@
       #btn-ride {
         bottom: max(324px, calc(env(safe-area-inset-bottom) + 324px));
       }
+      /* Cosmic's freeze and Voltfin's light-pulse abilities are otherwise
+         keyboard-only (Z/X) — these give a tap-equivalent for touch/tablet
+         play. Hidden unless the matching form is active (toggled in
+         main.js's setPlayerForm), same pattern as #dragon-hint. */
+      #btn-freeze, #btn-pulse {
+        width: 54px;
+        height: 54px;
+        font-size: 20px;
+        /* Left side, above the joystick (joystick is 130px tall starting at
+           the 24px bottom inset, so its top edge sits around 154px up) —
+           the right side is already fully packed with break/place/jump and
+           the dragon action buttons. Cosmic and Voltfin are mutually
+           exclusive forms, so these two never show at the same time and can
+           safely share one spot. */
+        left: max(24px, env(safe-area-inset-left));
+        bottom: max(200px, calc(env(safe-area-inset-bottom) + 200px));
+        display: none;
+      }
+      #btn-freeze.visible, #btn-pulse.visible {
+        display: flex;
+      }
     </style>
   </head>
   <body>
@@ -402,7 +428,8 @@
         <div class="form-option" data-form="cosmic"><b>C</b> ร่างคอสมิค — บินได้ + หยุดเวลา (Z)</div>
         <div class="form-option" data-form="voltfin"><b>V</b> ร่างโวลต์ฟิน — บินเร็วสุด + ปล่อยไฟฟ้า (X)</div>
         <div class="form-option" data-form="drillmaw"><b>M</b> ร่างดริลมอว์ — แรงสูง + ทุบบล็อกเป็นวงกว้าง</div>
-        <p class="hint">กดปุ่มตัวอักษร หรือแตะที่ตัวเลือก &nbsp;|&nbsp; Esc ปิดเมนู</p>
+        <div class="form-option" id="form-menu-close">✕ ปิดเมนู</div>
+        <p class="hint">กดปุ่มตัวอักษร หรือแตะที่ตัวเลือก &nbsp;|&nbsp; Esc ปิดเมนู (บนคีย์บอร์ด)</p>
       </div>
       <div id="stats"></div>
       <canvas id="minimap" width="150" height="150"></canvas>
@@ -417,6 +444,8 @@
         <button id="btn-feed" class="touch-btn">🍖</button>
         <button id="btn-follow" class="touch-btn">🐾</button>
         <button id="btn-ride" class="touch-btn">🐉</button>
+        <button id="btn-freeze" class="touch-btn">⏱</button>
+        <button id="btn-pulse" class="touch-btn">⚡</button>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>

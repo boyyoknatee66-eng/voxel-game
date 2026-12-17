@@ -264,6 +264,9 @@ let voltPulseTimer = 0; // > 0 while Voltfin's light pulse is active
 let voltPulseCooldown = 0;
 let voltPulseLight = null;
 
+const btnFreeze = document.getElementById('btn-freeze');
+const btnPulse = document.getElementById('btn-pulse');
+
 function closeFormMenu() {
   formMenuOpen = false;
   formMenuEl.classList.remove('visible');
@@ -308,10 +311,15 @@ function setPlayerForm(form) {
   } else {
     formHintEl.classList.remove('visible');
   }
+  // The ability buttons are keyboard-only otherwise (Z/X) — these touch
+  // equivalents (see #btn-freeze/#btn-pulse below) only make sense to show
+  // while the matching form is actually active.
+  btnFreeze.classList.toggle('visible', form === 'cosmic');
+  btnPulse.classList.toggle('visible', form === 'voltfin');
   closeFormMenu();
 }
 
-for (const optionEl of formMenuEl.querySelectorAll('.form-option')) {
+for (const optionEl of formMenuEl.querySelectorAll('.form-option[data-form]')) {
   optionEl.addEventListener('click', () => setPlayerForm(optionEl.dataset.form));
   // Touch devices have no pointer lock to worry about, so a direct tap
   // works immediately; 'click' alone can be sluggish on some mobile
@@ -321,6 +329,15 @@ for (const optionEl of formMenuEl.querySelectorAll('.form-option')) {
     setPlayerForm(optionEl.dataset.form);
   });
 }
+
+// Esc closes the menu on a keyboard; this button is the equivalent for a
+// touch/tablet player with no keyboard to press Esc on.
+const formMenuCloseEl = document.getElementById('form-menu-close');
+formMenuCloseEl.addEventListener('click', closeFormMenu);
+formMenuCloseEl.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  closeFormMenu();
+});
 
 window.addEventListener('keydown', (e) => {
   if (!formMenuOpen || !player.isActive()) return;
@@ -333,29 +350,45 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Escape') closeFormMenu();
 });
 
-// Each special-power form's own ability key — only live while that form is
-// active, the menu is closed, and its short cooldown has elapsed.
+// Each special-power form's own ability — Z/X on a keyboard, or the
+// #btn-freeze/#btn-pulse touch buttons on a tablet/phone with no keyboard
+// (see the setPlayerForm visibility toggle above and the button bindings
+// below) — only live while that form is active and its short cooldown (not
+// the unlimited form-switching itself) has elapsed.
 const FREEZE_DURATION = 4;
 const FREEZE_COOLDOWN = 6;
 const VOLT_PULSE_DURATION = 1.2;
 const VOLT_PULSE_COOLDOWN = 3;
 
-window.addEventListener('keydown', (e) => {
+function triggerFreeze() {
   if (formMenuOpen || !player.isActive()) return;
-  if (e.code === 'KeyZ' && playerForm === 'cosmic' && freezeCooldown <= 0) {
-    freezeTimer = FREEZE_DURATION;
-    freezeCooldown = FREEZE_COOLDOWN;
-    showToast('หยุดเวลา! สิ่งมีชีวิตรอบตัวหยุดนิ่งชั่วคราว');
-  } else if (e.code === 'KeyX' && playerForm === 'voltfin' && voltPulseCooldown <= 0) {
-    voltPulseTimer = VOLT_PULSE_DURATION;
-    voltPulseCooldown = VOLT_PULSE_COOLDOWN;
-    if (!voltPulseLight) {
-      voltPulseLight = new THREE.PointLight(0x9fe8ff, 3, 16, 2);
-      scene.add(voltPulseLight);
-    }
-    showToast('ปล่อยไฟฟ้า!');
+  if (playerForm !== 'cosmic' || freezeCooldown > 0) return;
+  freezeTimer = FREEZE_DURATION;
+  freezeCooldown = FREEZE_COOLDOWN;
+  showToast('หยุดเวลา! สิ่งมีชีวิตรอบตัวหยุดนิ่งชั่วคราว');
+}
+
+function triggerVoltPulse() {
+  if (formMenuOpen || !player.isActive()) return;
+  if (playerForm !== 'voltfin' || voltPulseCooldown > 0) return;
+  voltPulseTimer = VOLT_PULSE_DURATION;
+  voltPulseCooldown = VOLT_PULSE_COOLDOWN;
+  if (!voltPulseLight) {
+    voltPulseLight = new THREE.PointLight(0x9fe8ff, 3, 16, 2);
+    scene.add(voltPulseLight);
   }
+  showToast('ปล่อยไฟฟ้า!');
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyZ') triggerFreeze();
+  else if (e.code === 'KeyX') triggerVoltPulse();
 });
+
+btnFreeze.addEventListener('click', triggerFreeze);
+btnFreeze.addEventListener('touchend', (e) => { e.preventDefault(); triggerFreeze(); });
+btnPulse.addEventListener('click', triggerVoltPulse);
+btnPulse.addEventListener('touchend', (e) => { e.preventDefault(); triggerVoltPulse(); });
 
 const interaction = new Interaction(scene, camera, world, renderer.domElement, {
   showToast,
