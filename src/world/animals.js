@@ -430,6 +430,10 @@ export class Animal {
     this.heading = Math.random() * Math.PI * 2;
     this.walkT = Math.random() * 10;
     this.bobT = Math.random() * 10;
+    // > 0 while frozen by Frostwing's chill pulse (see main.js's
+    // triggerFrost) — counts down and skips this animal's update entirely
+    // instead of being a global pause like Cosmic's time-freeze.
+    this.frostTimer = 0;
 
     this.mesh = def.build();
     this.mesh.scale.setScalar(def.scale);
@@ -471,6 +475,10 @@ export class Animal {
   }
 
   update(dt) {
+    if (this.frostTimer > 0) {
+      this.frostTimer -= dt;
+      return;
+    }
     this.bobT += dt;
 
     if (!this.target) {

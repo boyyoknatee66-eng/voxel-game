@@ -239,11 +239,12 @@ function onBlockBroken(x, y, z) {
 
 // --- Transform forms --------------------------------------------------
 // The Transform Band (hotbar item) opens a menu to pick a form: plain
-// human, a flying dragon form, a faster/higher-jumping knight form, or
-// three original power-type forms of this game's own design (Cosmic,
-// Voltfin, Drillmaw). Switching is instant and unlimited — no cooldown, no
-// charge count — though each form's own special ability (Z / X / breaking
-// blocks) has its own short cooldown so it can't be spammed every frame.
+// human, a flying dragon form, a faster/higher-jumping knight form, or six
+// original power-type forms of this game's own design (Cosmic, Voltfin,
+// Drillmaw, Frostwing, Synaptix, Rollguard). Switching is instant and
+// unlimited — no cooldown, no charge count — though each form's own special
+// ability (Z / X / N / L / P / breaking blocks) has its own short cooldown
+// so it can't be spammed every frame.
 
 const FORM_LABELS = {
   human: null,
@@ -252,9 +253,12 @@ const FORM_LABELS = {
   cosmic: 'ร่างคอสมิค: บินได้ — กด Z เพื่อหยุดเวลาสิ่งมีชีวิตรอบตัวชั่วคราว',
   voltfin: 'ร่างโวลต์ฟิน: บินเร็วที่สุด — กด X เพื่อปล่อยแสงไฟฟ้าสว่างวาบรอบตัว',
   drillmaw: 'ร่างดริลมอว์: แรงและกระโดดสูง — ทุบบล็อกแตกเป็นพื้นที่กว้างรอบจุดที่ทุบ',
+  frostwing: 'ร่างฟรอสต์วิง: บินได้ — กด N เพื่อปล่อยไอเย็นแช่แข็งสัตว์รอบตัวชั่วคราว',
+  synaptix: 'ร่างซินแนปติกซ์: ว่องไวกว่าปกติ — กด L เพื่อปล่อยคลื่นพลังผลักสัตว์รอบตัวออกไป',
+  rollguard: 'ร่างโรลการ์ด: แข็งแกร่งและเร็วขึ้น — กด P เพื่อพุ่งทำลายบล็อกเป็นแนวตรงหน้า',
 };
 
-const FLIGHT_SPEEDS = { dragon: 9, cosmic: 9, voltfin: 13 };
+const FLIGHT_SPEEDS = { dragon: 9, cosmic: 9, voltfin: 13, frostwing: 10 };
 
 let playerForm = 'human';
 let formMenuOpen = false;
@@ -263,9 +267,19 @@ let freezeCooldown = 0;
 let voltPulseTimer = 0; // > 0 while Voltfin's light pulse is active
 let voltPulseCooldown = 0;
 let voltPulseLight = null;
+let frostCooldown = 0;
+let frostLightTimer = 0; // > 0 while Frostwing's chill-pulse flash is visible
+let frostLight = null;
+let shieldCooldown = 0;
+let shieldLightTimer = 0; // > 0 while Synaptix's push-pulse flash is visible
+let shieldLight = null;
+let ramCooldown = 0;
 
 const btnFreeze = document.getElementById('btn-freeze');
 const btnPulse = document.getElementById('btn-pulse');
+const btnFrost = document.getElementById('btn-frost');
+const btnShield = document.getElementById('btn-shield');
+const btnRam = document.getElementById('btn-ram');
 
 function closeFormMenu() {
   formMenuOpen = false;
@@ -291,6 +305,16 @@ function setPlayerForm(form) {
     voltPulseLight = null;
   }
   voltPulseTimer = 0;
+  if (frostLight) {
+    scene.remove(frostLight);
+    frostLight = null;
+  }
+  frostLightTimer = 0;
+  if (shieldLight) {
+    scene.remove(shieldLight);
+    shieldLight = null;
+  }
+  shieldLightTimer = 0;
   if (form === 'human') {
     showToast('กลับเป็นร่างมนุษย์แล้ว');
   } else if (form === 'dragon') {
@@ -303,6 +327,12 @@ function setPlayerForm(form) {
     showToast('แปลงร่างเป็นโวลต์ฟิน! บินเร็วและปล่อยไฟฟ้าได้');
   } else if (form === 'drillmaw') {
     showToast('แปลงร่างเป็นดริลมอว์! พลังสว่านทำลายบล็อกเป็นวงกว้าง');
+  } else if (form === 'frostwing') {
+    showToast('แปลงร่างเป็นฟรอสต์วิง! บินได้และแช่แข็งสัตว์รอบตัวได้');
+  } else if (form === 'synaptix') {
+    showToast('แปลงร่างเป็นซินแนปติกซ์! ว่องไวและผลักสัตว์ออกไปได้');
+  } else if (form === 'rollguard') {
+    showToast('แปลงร่างเป็นโรลการ์ด! แข็งแกร่งและพุ่งทำลายบล็อกได้');
   }
   const hint = FORM_LABELS[form];
   if (hint) {
@@ -311,11 +341,15 @@ function setPlayerForm(form) {
   } else {
     formHintEl.classList.remove('visible');
   }
-  // The ability buttons are keyboard-only otherwise (Z/X) — these touch
-  // equivalents (see #btn-freeze/#btn-pulse below) only make sense to show
-  // while the matching form is actually active.
+  // The ability buttons are keyboard-only otherwise (Z/X/N/L/P) — these touch
+  // equivalents (see #btn-freeze/#btn-pulse/#btn-frost/#btn-shield/#btn-ram
+  // below) only make sense to show while the matching form is actually
+  // active.
   btnFreeze.classList.toggle('visible', form === 'cosmic');
   btnPulse.classList.toggle('visible', form === 'voltfin');
+  btnFrost.classList.toggle('visible', form === 'frostwing');
+  btnShield.classList.toggle('visible', form === 'synaptix');
+  btnRam.classList.toggle('visible', form === 'rollguard');
   closeFormMenu();
 }
 
@@ -347,6 +381,9 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyC') setPlayerForm('cosmic');
   else if (e.code === 'KeyV') setPlayerForm('voltfin');
   else if (e.code === 'KeyM') setPlayerForm('drillmaw');
+  else if (e.code === 'KeyB') setPlayerForm('frostwing');
+  else if (e.code === 'KeyI') setPlayerForm('synaptix');
+  else if (e.code === 'KeyO') setPlayerForm('rollguard');
   else if (e.code === 'Escape') closeFormMenu();
 });
 
@@ -380,15 +417,115 @@ function triggerVoltPulse() {
   showToast('ปล่อยไฟฟ้า!');
 }
 
+// Frostwing's chill pulse: every animal within FROST_RADIUS gets its own
+// frostTimer set (see world/animals.js's Animal.update), freezing just the
+// nearby creatures in place for a few seconds rather than pausing the whole
+// world the way Cosmic's time-freeze does.
+const FROST_RADIUS = 10;
+const FROST_DURATION = 5;
+const FROST_COOLDOWN = 7;
+const FROST_LIGHT_DURATION = 1.0;
+
+function triggerFrost() {
+  if (formMenuOpen || !player.isActive()) return;
+  if (playerForm !== 'frostwing' || frostCooldown > 0) return;
+  frostCooldown = FROST_COOLDOWN;
+  for (const animal of animals.animals) {
+    const dx = animal.position.x - player.position.x;
+    const dz = animal.position.z - player.position.z;
+    if (Math.hypot(dx, dz) <= FROST_RADIUS) animal.frostTimer = FROST_DURATION;
+  }
+  frostLightTimer = FROST_LIGHT_DURATION;
+  if (!frostLight) {
+    frostLight = new THREE.PointLight(0xbfe8ff, 3, 18, 2);
+    scene.add(frostLight);
+  }
+  showToast('ปล่อยไอเย็น! สัตว์รอบตัวแข็งตัวชั่วคราว');
+}
+
+// Synaptix's push-pulse: an instant knockback — every animal within
+// SHIELD_RADIUS gets a new wander target pushed straight away from the
+// player (see world/animals.js — setting .target directly works the same
+// way the animal's own AI sets it).
+const SHIELD_RADIUS = 8;
+const SHIELD_PUSH = 6;
+const SHIELD_COOLDOWN = 6;
+const SHIELD_LIGHT_DURATION = 0.6;
+
+function triggerShield() {
+  if (formMenuOpen || !player.isActive()) return;
+  if (playerForm !== 'synaptix' || shieldCooldown > 0) return;
+  shieldCooldown = SHIELD_COOLDOWN;
+  for (const animal of animals.animals) {
+    const dx = animal.position.x - player.position.x;
+    const dz = animal.position.z - player.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0 && dist <= SHIELD_RADIUS) {
+      const nx = dx / dist, nz = dz / dist;
+      animal.target = new THREE.Vector3(
+        animal.position.x + nx * SHIELD_PUSH,
+        0,
+        animal.position.z + nz * SHIELD_PUSH,
+      );
+    }
+  }
+  shieldLightTimer = SHIELD_LIGHT_DURATION;
+  if (!shieldLight) {
+    shieldLight = new THREE.PointLight(0xffffff, 3, 14, 2);
+    scene.add(shieldLight);
+  }
+  showToast('ปล่อยคลื่นพลัง! สัตว์รอบตัวถูกผลักออกไป');
+}
+
+// Rollguard's ram: breaks a 3x3x3 patch of blocks just in front of where
+// the player is facing, like a battering ram punching through in one shot
+// (compare drillBreakAround above, which centers on a block already broken
+// by a normal swing instead of a point out ahead of the player).
+const RAM_REACH = 2.2;
+const RAM_RADIUS = 1;
+const RAM_COOLDOWN = 5;
+const _ramForward = new THREE.Vector3();
+
+function triggerRam() {
+  if (formMenuOpen || !player.isActive()) return;
+  if (playerForm !== 'rollguard' || ramCooldown > 0) return;
+  ramCooldown = RAM_COOLDOWN;
+  camera.getWorldDirection(_ramForward);
+  _ramForward.y = 0;
+  if (_ramForward.lengthSq() < 0.0001) _ramForward.set(0, 0, 1);
+  else _ramForward.normalize();
+  const cx = Math.round(player.position.x + _ramForward.x * RAM_REACH);
+  const cz = Math.round(player.position.z + _ramForward.z * RAM_REACH);
+  const cy = Math.round(player.position.y - 1);
+  for (let dx = -RAM_RADIUS; dx <= RAM_RADIUS; dx++) {
+    for (let dy = -RAM_RADIUS; dy <= RAM_RADIUS; dy++) {
+      for (let dz = -RAM_RADIUS; dz <= RAM_RADIUS; dz++) {
+        const x = cx + dx, y = cy + dy, z = cz + dz;
+        if (world.getBlock(x, y, z) !== BLOCK.AIR) world.setBlock(x, y, z, BLOCK.AIR);
+      }
+    }
+  }
+  showToast('พุ่งทำลาย! บล็อกตรงหน้าแตกกระจาย');
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') triggerFreeze();
   else if (e.code === 'KeyX') triggerVoltPulse();
+  else if (e.code === 'KeyN') triggerFrost();
+  else if (e.code === 'KeyL') triggerShield();
+  else if (e.code === 'KeyP') triggerRam();
 });
 
 btnFreeze.addEventListener('click', triggerFreeze);
 btnFreeze.addEventListener('touchend', (e) => { e.preventDefault(); triggerFreeze(); });
 btnPulse.addEventListener('click', triggerVoltPulse);
 btnPulse.addEventListener('touchend', (e) => { e.preventDefault(); triggerVoltPulse(); });
+btnFrost.addEventListener('click', triggerFrost);
+btnFrost.addEventListener('touchend', (e) => { e.preventDefault(); triggerFrost(); });
+btnShield.addEventListener('click', triggerShield);
+btnShield.addEventListener('touchend', (e) => { e.preventDefault(); triggerShield(); });
+btnRam.addEventListener('click', triggerRam);
+btnRam.addEventListener('touchend', (e) => { e.preventDefault(); triggerRam(); });
 
 const interaction = new Interaction(scene, camera, world, renderer.domElement, {
   showToast,
@@ -673,7 +810,12 @@ function animate() {
   if (player.isActive() && !formMenuOpen) {
     if (riding) {
       updateRiding(dt);
-    } else if (playerForm === 'dragon' || playerForm === 'cosmic' || playerForm === 'voltfin') {
+    } else if (
+      playerForm === 'dragon' ||
+      playerForm === 'cosmic' ||
+      playerForm === 'voltfin' ||
+      playerForm === 'frostwing'
+    ) {
       updateFreeFlight(dt, FLIGHT_SPEEDS[playerForm]);
       interaction.update();
     } else if (playerForm === 'knight') {
@@ -681,6 +823,12 @@ function animate() {
       interaction.update();
     } else if (playerForm === 'drillmaw') {
       player.update(dt, { speedMultiplier: 1.25, jumpMultiplier: 1.1 });
+      interaction.update();
+    } else if (playerForm === 'synaptix') {
+      player.update(dt, { speedMultiplier: 1.1, jumpMultiplier: 1.0 });
+      interaction.update();
+    } else if (playerForm === 'rollguard') {
+      player.update(dt, { speedMultiplier: 1.3, jumpMultiplier: 0.9 });
       interaction.update();
     } else {
       player.update(dt);
@@ -716,6 +864,36 @@ function animate() {
       }
     }
   }
+
+  // Frostwing's chill-pulse flash and Synaptix's push-pulse flash, same
+  // fade-and-cleanup pattern as Voltfin's light pulse above. Rollguard's ram
+  // is a one-shot block-break with no lingering visual, so it only needs its
+  // cooldown ticked.
+  if (frostCooldown > 0) frostCooldown -= dt;
+  if (frostLightTimer > 0) {
+    frostLightTimer -= dt;
+    if (frostLight) {
+      frostLight.position.copy(player.position);
+      frostLight.intensity = 3 * Math.max(0, frostLightTimer / FROST_LIGHT_DURATION);
+      if (frostLightTimer <= 0) {
+        scene.remove(frostLight);
+        frostLight = null;
+      }
+    }
+  }
+  if (shieldCooldown > 0) shieldCooldown -= dt;
+  if (shieldLightTimer > 0) {
+    shieldLightTimer -= dt;
+    if (shieldLight) {
+      shieldLight.position.copy(player.position);
+      shieldLight.intensity = 3 * Math.max(0, shieldLightTimer / SHIELD_LIGHT_DURATION);
+      if (shieldLightTimer <= 0) {
+        scene.remove(shieldLight);
+        shieldLight = null;
+      }
+    }
+  }
+  if (ramCooldown > 0) ramCooldown -= dt;
   eggManager.update(dt, {
     onCrack: (msg) => showToast(msg),
     onHatch: (x, y, z) => {

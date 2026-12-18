@@ -370,21 +370,21 @@
          keyboard-only (Z/X) — these give a tap-equivalent for touch/tablet
          play. Hidden unless the matching form is active (toggled in
          main.js's setPlayerForm), same pattern as #dragon-hint. */
-      #btn-freeze, #btn-pulse {
+      #btn-freeze, #btn-pulse, #btn-frost, #btn-shield, #btn-ram {
         width: 54px;
         height: 54px;
         font-size: 20px;
         /* Left side, above the joystick (joystick is 130px tall starting at
            the 24px bottom inset, so its top edge sits around 154px up) —
            the right side is already fully packed with break/place/jump and
-           the dragon action buttons. Cosmic and Voltfin are mutually
-           exclusive forms, so these two never show at the same time and can
-           safely share one spot. */
+           the dragon action buttons. Every special-power form is mutually
+           exclusive with every other, so these buttons never show at the
+           same time and can safely share one spot. */
         left: max(24px, env(safe-area-inset-left));
         bottom: max(200px, calc(env(safe-area-inset-bottom) + 200px));
         display: none;
       }
-      #btn-freeze.visible, #btn-pulse.visible {
+      #btn-freeze.visible, #btn-pulse.visible, #btn-frost.visible, #btn-shield.visible, #btn-ram.visible {
         display: flex;
       }
     </style>
@@ -402,7 +402,8 @@
           stone or in water to awaken a guardian. Dig dirt for a chance at an
           earthworm. Use the Transform Band item to pick a form: human,
           flying dragon, speedy knight, time-freezing Cosmic, fast-flying
-          electric Voltfin, or area-breaking Drillmaw.
+          electric Voltfin, area-breaking Drillmaw, freezing-flight Frostwing,
+          push-pulse Synaptix, or ram-smashing Rollguard.
         </p>
         <p class="touch-only">
           แตะหน้าจอเพื่อเริ่มเล่น<br />
@@ -413,7 +414,9 @@
           วางบล็อกแสงเพื่อส่องสว่างในที่มืด วางรูปปั้นอัศวินบนหินหรือในน้ำเพื่อปลุกให้ปกป้องคุณ
           ขุดดินมีโอกาสเจอไส้เดือน<br />
           ใช้ไอเทมสร้อยข้อมือแปลงร่างเพื่อเลือกร่าง: มนุษย์ มังกรบินได้ อัศวินที่เร็วขึ้น
-          คอสมิคที่หยุดเวลาได้ โวลต์ฟินที่บินเร็วที่สุด หรือดริลมอว์ที่ทุบบล็อกเป็นวงกว้าง
+          คอสมิคที่หยุดเวลาได้ โวลต์ฟินที่บินเร็วที่สุด ดริลมอว์ที่ทุบบล็อกเป็นวงกว้าง
+          ฟรอสต์วิงที่แช่แข็งสัตว์รอบตัว ซินแนปติกซ์ที่ผลักสัตว์ออกไป
+          หรือโรลการ์ดที่พุ่งทำลายบล็อกตรงหน้า
         </p>
       </div>
       <div id="crosshair"></div>
@@ -428,6 +431,9 @@
         <div class="form-option" data-form="cosmic"><b>C</b> ร่างคอสมิค — บินได้ + หยุดเวลา (Z)</div>
         <div class="form-option" data-form="voltfin"><b>V</b> ร่างโวลต์ฟิน — บินเร็วสุด + ปล่อยไฟฟ้า (X)</div>
         <div class="form-option" data-form="drillmaw"><b>M</b> ร่างดริลมอว์ — แรงสูง + ทุบบล็อกเป็นวงกว้าง</div>
+        <div class="form-option" data-form="frostwing"><b>B</b> ร่างฟรอสต์วิง — บินได้ + แช่แข็งสัตว์รอบตัว (N)</div>
+        <div class="form-option" data-form="synaptix"><b>I</b> ร่างซินแนปติกซ์ — ว่องไว + ผลักสัตว์รอบตัวออกไป (L)</div>
+        <div class="form-option" data-form="rollguard"><b>O</b> ร่างโรลการ์ด — แข็งแกร่ง + พุ่งทำลายบล็อกตรงหน้า (P)</div>
         <div class="form-option" id="form-menu-close">✕ ปิดเมนู</div>
         <p class="hint">กดปุ่มตัวอักษร หรือแตะที่ตัวเลือก &nbsp;|&nbsp; Esc ปิดเมนู (บนคีย์บอร์ด)</p>
       </div>
@@ -446,6 +452,9 @@
         <button id="btn-ride" class="touch-btn">🐉</button>
         <button id="btn-freeze" class="touch-btn">⏱</button>
         <button id="btn-pulse" class="touch-btn">⚡</button>
+        <button id="btn-frost" class="touch-btn">❄️</button>
+        <button id="btn-shield" class="touch-btn">🛡️</button>
+        <button id="btn-ram" class="touch-btn">💥</button>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
