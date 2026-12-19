@@ -354,6 +354,56 @@ export function makePurpleDragon() {
   return group;
 }
 
+// --------------------------------------------------------------- Sky ---
+
+function makeBird() {
+  const group = new THREE.Group();
+  const body = 0x6a4fd1;
+  const belly = 0xe8dcff;
+  const beak = 0xf0a830;
+
+  const bodyBox = box(0.22, 0.18, 0.32, body, 0, 0, 0);
+  const bellyBox = box(0.18, 0.1, 0.2, belly, 0, -0.07, 0.02);
+  const head = box(0.16, 0.16, 0.16, body, 0, 0.14, 0.18);
+  const beakBox = box(0.1, 0.06, 0.1, beak, 0, 0.12, 0.3);
+  const tail = box(0.05, 0.08, 0.2, body, 0, 0.02, -0.24);
+  const wingL = box(0.28, 0.02, 0.16, body, 0.2, 0.02, 0);
+  const wingR = box(0.28, 0.02, 0.16, body, -0.2, 0.02, 0);
+
+  group.add(bodyBox, bellyBox, head, beakBox, tail, wingL, wingR);
+  group.userData.wings = [wingL, wingR];
+  return group;
+}
+
+// ------------------------------------------------------------- Village ---
+
+// A plain villager NPC (world/zoo.js's VILLAGE, built out in
+// world/village.js): simple cloth colors rather than armor, distinct from
+// the knight guardian (world/knightStatue.js) it otherwise resembles in
+// build (a THREE.Group of unit boxes with leg sub-groups for the walk
+// swing).
+function makeVillager() {
+  const group = new THREE.Group();
+  const skin = 0xe3b48a;
+  const shirt = 0x4f7a52;
+  const pants = 0x5c4028;
+  const hat = 0xc9a15a;
+
+  const legs = legsAt(
+    [[0.12, 0.25, 0], [-0.12, 0.25, 0]],
+    0.16, 0.5, 0.2, pants,
+  );
+  const body = box(0.42, 0.55, 0.26, shirt, 0, 0.78, 0);
+  const head = box(0.28, 0.28, 0.28, skin, 0, 1.2, 0);
+  const hatBox = box(0.34, 0.12, 0.34, hat, 0, 1.4, 0);
+  const armL = box(0.14, 0.45, 0.14, shirt, 0.3, 0.8, 0);
+  const armR = box(0.14, 0.45, 0.14, shirt, -0.3, 0.8, 0);
+
+  group.add(...legs, body, head, hatBox, armL, armR);
+  group.userData.legs = legs;
+  return group;
+}
+
 function makeJellyfish() {
   const group = new THREE.Group();
   const dome = box(0.4, 0.22, 0.4, 0xdba0e0, 0, 0.3, 0);
@@ -383,11 +433,23 @@ export const ANIMAL_TYPES = {
   rat: { build: makeRat, speed: 1.8, scale: 1, movement: 'ground', wanderRadius: 6 },
   // Landmarks
   // Wanders a ~10x10-block plaza around its spawn point instead of a
-  // single fixed pose — see world/guardian.js for the model.
-  forestGuardian: { build: makeGuardianMesh, speed: 0.5, scale: 1, movement: 'ground', wanderRadius: 5 },
+  // single fixed pose — see world/guardian.js for the model. hp is high so
+  // a punch just makes it flinch (see Animal.takeDamage) rather than ever
+  // actually "dying" — it's a landmark, not prey.
+  forestGuardian: { build: makeGuardianMesh, speed: 0.5, scale: 1, movement: 'ground', wanderRadius: 5, hp: 40 },
   // Patrols the elephant habitat — see world/stoneGuardian.js for the
   // model.
-  stoneGuardian: { build: makeStoneGuardianMesh, speed: 0.45, scale: 1, movement: 'ground', wanderRadius: 10 },
+  stoneGuardian: { build: makeStoneGuardianMesh, speed: 0.45, scale: 1, movement: 'ground', wanderRadius: 10, hp: 40 },
+  // Sky
+  // Flies well above most other creatures, scattered loosely across the
+  // whole island rather than tied to one zone — see AnimalManager.spawnZoo.
+  bird: { build: makeBird, speed: 2.4, scale: 1, movement: 'flying', wanderRadius: 24, hover: [3, 9] },
+  // Village
+  // Wanders the village square — see world/zoo.js's VILLAGE and
+  // world/village.js. Effectively unkillable (very high hp): a punch still
+  // flashes it red like anything else, but villagers aren't meant to be
+  // farmed down the way a zoo animal might be.
+  villager: { build: makeVillager, speed: 0.9, scale: 1, movement: 'ground', wanderRadius: 9, hp: 9999 },
   // Insects
   butterfly: { build: makeButterfly, speed: 1.4, scale: 1, movement: 'flying', wanderRadius: 14, hover: [0.6, 1.4] },
   centipede: { build: makeCentipede, speed: 0.6, scale: 1, movement: 'ground', wanderRadius: 3 },
@@ -435,11 +497,47 @@ export class Animal {
     // instead of being a global pause like Cosmic's time-freeze.
     this.frostTimer = 0;
 
+    // Universal combat: every animal (zoo exhibit, insect, guardian, bird,
+    // villager, ...) can be punched (see main.js's tryAttack) — it flashes
+    // red for a moment and flinches, regardless of species. Most animals
+    // have a low default hp purely so the flash/flinch always triggers;
+    // "dying" doesn't remove them (see takeDamage below), so the zoo/village
+    // never empties out from repeated punches.
+    this.hp = def.hp ?? 3;
+    this.maxHp = this.hp;
+    this.hitFlash = 0;
+
     this.mesh = def.build();
     this.mesh.scale.setScalar(def.scale);
     this._updateY();
     this.mesh.position.set(this.position.x, this.position.y, this.position.z);
+    this.mesh.userData.owner = this;
     scene.add(this.mesh);
+
+    // Remembers each box's real color so a hit can flash it red and then
+    // restore it exactly, without needing a second "damaged" material set
+    // per animal.
+    this._flashMats = [];
+    this.mesh.traverse((obj) => {
+      if (obj.isMesh && obj.material && obj.material.color) {
+        this._flashMats.push({ mat: obj.material, color: obj.material.color.clone() });
+      }
+    });
+  }
+
+  /** Called when the player (or an ally like the village golem, for
+   * ghosts) lands a hit. Flashes the model red for a moment; at 0 hp the
+   * animal just flinches (picks a new wander target right away) and its hp
+   * resets, rather than being removed — see the class comment above. */
+  takeDamage(amount = 1) {
+    this.hp -= amount;
+    this.hitFlash = 0.25;
+    for (const { mat } of this._flashMats) mat.color.set(0xff2020);
+    if (this.hp <= 0) {
+      this.hp = this.maxHp;
+      this.target = null;
+      this.idleTime = 0;
+    }
   }
 
   _updateY() {
@@ -475,6 +573,13 @@ export class Animal {
   }
 
   update(dt) {
+    if (this.hitFlash > 0) {
+      this.hitFlash -= dt;
+      if (this.hitFlash <= 0) {
+        this.hitFlash = 0;
+        for (const { mat, color } of this._flashMats) mat.color.copy(color);
+      }
+    }
     if (this.frostTimer > 0) {
       this.frostTimer -= dt;
       return;
@@ -584,6 +689,17 @@ export class AnimalManager {
     this._spawnNear('centipede', ZONES.ratInsect.x, ZONES.ratInsect.z, 3, 9);
     this._spawnNear('caterpillar', ZONES.ratInsect.x, ZONES.ratInsect.z, 3, 9);
     this._spawnNear('ant', ZONES.ratInsect.x, ZONES.ratInsect.z, 6, 7);
+
+    // Birds scattered loosely across the whole island rather than tied to
+    // one exhibit zone.
+    this._spawnNear('bird', 0, 0, 10, 70);
+  }
+
+  /** Spawns a handful of wandering villagers around a point — see
+   * world/zoo.js's VILLAGE and world/village.js (main.js calls this once
+   * the cottages are built). */
+  spawnVillagers(cx, cz, count, radius) {
+    this._spawnNear('villager', cx, cz, count, radius);
   }
 
   /** Populates the Magic Forest clearing: winged frogs flitting low over

@@ -4,11 +4,14 @@ import { Player } from './player/player.js';
 import { Interaction } from './player/interaction.js';
 import { TouchControls, isTouchDevice } from './player/touch-controls.js';
 import { AnimalManager } from './world/animals.js';
-import { SPAWN_POINT } from './world/zoo.js';
+import { SPAWN_POINT, VILLAGE } from './world/zoo.js';
 import { WARP_LINKS, WARP_PAD_RADIUS } from './world/magicForest.js';
 import { EggManager } from './world/dragonEgg.js';
 import { BabyDragonManager } from './world/babyDragon.js';
 import { KnightStatueManager } from './world/knightStatue.js';
+import { buildVillage } from './world/village.js';
+import { GolemManager } from './world/golem.js';
+import { GhostManager } from './world/ghost.js';
 import { BLOCK, BLOCK_DATA } from './world/blocks.js';
 
 const app = document.getElementById('app');
@@ -535,6 +538,7 @@ const interaction = new Interaction(scene, camera, world, renderer.domElement, {
   onBlockBroken,
   onOpenFormMenu: openFormMenu,
   canInteract: () => !dragonManager.isRiding() && !formMenuOpen,
+  tryAttack: () => tryAttack(),
 });
 
 function findDragonNearPlayer() {
@@ -698,6 +702,106 @@ const animals = new AnimalManager(world, scene);
 animals.spawnZoo();
 animals.spawnMagicForest();
 
+// --- Village -------------------------------------------------------------
+// A small cluster of cottages (world/village.js, at world/zoo.js's
+// VILLAGE) with wandering villagers and a golem (world/golem.js) that
+// patrols the square and fights off any ghosts that wander too close once
+// night falls (see the Ghosts section below).
+
+buildVillage(world, VILLAGE);
+animals.spawnVillagers(VILLAGE.x, VILLAGE.z, 6, 14);
+
+const golems = new GolemManager(world, scene);
+golems.spawn(VILLAGE.x - 4, VILLAGE.z + 2);
+golems.spawn(VILLAGE.x + 5, VILLAGE.z - 3);
+
+// --- Ghosts (night hazard) -------------------------------------------------
+// Hostile mobs that only appear after dark (world/ghost.js): they drift
+// toward the player and deal damage on contact, vanishing again once day
+// breaks. The village golem above actively hunts them down on sight; the
+// player can also fight back with a punch (see tryAttack further below).
+
+const ghostManager = new GhostManager(world, scene);
+
+// --- Player health ---------------------------------------------------------
+// A simple health pool, mainly so the night's ghosts are an actual threat:
+// dropping to 0 respawns the player back at the entrance with full health
+// (and a brief grace period so they can't be killed again the instant they
+// land).
+
+const PLAYER_MAX_HP = 100;
+let playerHP = PLAYER_MAX_HP;
+let invulnTimer = 0;
+const healthFillEl = document.getElementById('health-fill');
+const healthTextEl = document.getElementById('health-text');
+const damageFlashEl = document.getElementById('damage-flash');
+
+function updateHealthUI() {
+  const pct = Math.max(0, playerHP / PLAYER_MAX_HP) * 100;
+  healthFillEl.style.width = `${pct}%`;
+  healthTextEl.textContent = `${Math.max(0, Math.ceil(playerHP))} / ${PLAYER_MAX_HP}`;
+}
+
+function respawnPlayer() {
+  showToast('ผีทำร้ายจนหมดแรง! เกิดใหม่ที่จุดเริ่มต้น');
+  world.ensureLoadedAt(SPAWN_POINT.x, SPAWN_POINT.z);
+  player.spawnAt(SPAWN_POINT.x, SPAWN_POINT.z);
+  camera.position.copy(player.position);
+  playerHP = PLAYER_MAX_HP;
+  invulnTimer = 2;
+  updateHealthUI();
+}
+
+function damagePlayer(amount) {
+  if (invulnTimer > 0 || playerHP <= 0) return;
+  playerHP = Math.max(0, playerHP - amount);
+  updateHealthUI();
+  damageFlashEl.classList.add('visible');
+  setTimeout(() => damageFlashEl.classList.remove('visible'), 180);
+  if (playerHP <= 0) respawnPlayer();
+}
+
+updateHealthUI();
+
+// --- Combat: attacking animals, villagers & ghosts ------------------------
+// A plain left click / ⛏ tap normally breaks whatever block you're looking
+// at (see player/interaction.js's breakBlock) — but if a living thing (any
+// zoo animal, a villager, or a hostile ghost) is in the way first, within
+// melee reach, it takes a hit instead and the block behind it is left
+// alone this click. Everything hittable flashes red for a moment (see
+// Animal.takeDamage in world/animals.js and Ghost.takeDamage in
+// world/ghost.js) so a hit always reads clearly with no floating health
+// bars needed.
+
+const ATTACK_REACH = 4.5;
+const attackRaycaster = new THREE.Raycaster();
+const _attackOrigin = new THREE.Vector3();
+const _attackDir = new THREE.Vector3();
+
+function tryAttack() {
+  if (dragonManager.isRiding() || formMenuOpen) return false;
+  camera.getWorldDirection(_attackDir);
+  camera.getWorldPosition(_attackOrigin);
+  attackRaycaster.set(_attackOrigin, _attackDir);
+  attackRaycaster.far = ATTACK_REACH;
+
+  const meshes = [];
+  for (const animal of animals.animals) meshes.push(animal.mesh);
+  for (const ghost of ghostManager.ghosts) meshes.push(ghost.mesh);
+  if (meshes.length === 0) return false;
+
+  const hits = attackRaycaster.intersectObjects(meshes, true);
+  if (hits.length === 0) return false;
+
+  let obj = hits[0].object;
+  while (obj && !obj.userData.owner) obj = obj.parent;
+  const target = obj?.userData.owner;
+  if (!target) return false;
+
+  target.takeDamage(1);
+  return true;
+}
+
 // --- Minimap -----------------------------------------------------------
 // A small top-down map of the area around the player, resampled a few
 // times a second (sampling the actual world blocks is cheap but not quite
@@ -843,9 +947,20 @@ function animate() {
   const frozen = freezeTimer > 0;
   if (frozen) freezeTimer -= dt;
 
+  // Sweeps the sun across the sky and fades the lighting/sky colors between
+  // day and night; also keeps the sun's shadow frustum following the
+  // player so shadows stay sharp without covering the whole world. Computed
+  // up front (rather than at the end of the frame, as before) since the
+  // ghosts/golem below need to know whether it's night.
+  const dayPhase = updateDayNight(frozen ? 0 : dt, player.position);
+  const isNight = dayPhase === 'Night';
+
   world.update(player.position);
   if (!frozen) animals.update(dt);
   if (!frozen) knightManager.update(dt, player.position);
+  if (!frozen) ghostManager.update(dt, player.position, isNight, damagePlayer);
+  if (!frozen) golems.update(dt, ghostManager.ghosts);
+  if (invulnTimer > 0) invulnTimer -= dt;
 
   camera.getWorldDirection(_playerForward);
   if (!frozen) dragonManager.update(dt, player.position, _playerForward);
@@ -904,11 +1019,6 @@ function animate() {
   if (player.isActive()) updateDragonHint();
 
   if (player.isActive() && !riding) updateWarpPads(dt);
-
-  // Sweeps the sun across the sky and fades the lighting/sky colors between
-  // day and night; also keeps the sun's shadow frustum following the
-  // player so shadows stay sharp without covering the whole world.
-  const dayPhase = updateDayNight(frozen ? 0 : dt, player.position);
 
   if (toastTimer > 0) {
     toastTimer -= dt;

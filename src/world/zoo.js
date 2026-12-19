@@ -46,6 +46,12 @@ export const STATUE_PLAZA_RADIUS = 7;
 export const GUARDIAN = { x: STATUE.x - 30, z: STATUE.z };
 export const GUARDIAN_PLAZA_RADIUS = 6;
 
+// A small village of cottages tucked into its own corner of the island,
+// clear of every other zone/path — see world/village.js for the
+// structures and world/animals.js ('villager') / world/golem.js for the
+// NPCs that live there.
+export const VILLAGE = { x: 54, z: -46, radius: 20, label: 'Village' };
+
 export const PATH_WIDTH = 4.5;
 
 // Each path runs from the pond out to a zone (or the gate). Drawn as a
@@ -58,6 +64,7 @@ export const PATH_SEGMENTS = [
   [POND, GATE],
   [POND, STATUE],
   [POND, GUARDIAN],
+  [POND, VILLAGE],
 ];
 
 export function distanceToSegment(px, pz, ax, az, bx, bz) {

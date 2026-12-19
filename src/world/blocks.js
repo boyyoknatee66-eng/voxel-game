@@ -66,6 +66,12 @@ export const BLOCK = {
   TALL_GRASS: 37,
   FLOWER: 38,
   SUNFLOWER: 39,
+  // Materials for the village's simple timber-and-plaster cottages (see
+  // world/village.js). Kept separate from the other landmark palettes.
+  VILLAGE_WALL: 40,
+  VILLAGE_TIMBER: 41,
+  VILLAGE_ROOF: 42,
+  VILLAGE_ROOF_DARK: 43,
 };
 
 // Non-block hotbar entries: tools/objects placed or used in a way that
@@ -350,6 +356,30 @@ export const BLOCK_DATA = {
     solid: false,
     transparent: true,
     cross: true,
+  },
+  [BLOCK.VILLAGE_WALL]: {
+    name: 'Cottage Plaster',
+    colors: colorSet(0xe8d9ae, 0xe8d9ae, 0xdccb9a),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.VILLAGE_TIMBER]: {
+    name: 'Cottage Timber',
+    colors: colorSet(0x5a3a24, 0x5a3a24, 0x4a301d),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.VILLAGE_ROOF]: {
+    name: 'Cottage Roof',
+    colors: colorSet(0xa8452f, 0xa8452f, 0x8f3a27),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.VILLAGE_ROOF_DARK]: {
+    name: 'Cottage Roof (shade)',
+    colors: colorSet(0x7d3122, 0x7d3122, 0x69291d),
+    solid: true,
+    transparent: false,
   },
 };
 

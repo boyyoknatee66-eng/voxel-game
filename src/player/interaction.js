@@ -25,6 +25,10 @@ export class Interaction {
     // (used by the Drillmaw form's area-breaking power).
     // hooks.onOpenFormMenu(): called when the transform device item is
     // used, to show the form-picker menu (see main.js).
+    // hooks.tryAttack(): called first on every break attempt; if it returns
+    // true, a living thing (animal/villager/ghost) was in reach and took
+    // the hit instead, so the block behind it is left alone this click (see
+    // main.js's tryAttack).
     // hooks.showToast(text): called for brief on-screen messages (bucket
     // fill/empty, egg placed, statue awakened). All optional.
     this.hooks = hooks;
@@ -144,6 +148,7 @@ export class Interaction {
 
   breakBlock() {
     if (this.hooks.canInteract && !this.hooks.canInteract()) return;
+    if (this.hooks.tryAttack && this.hooks.tryAttack()) return;
     if (!this.lookResult) return;
     const { x, y, z } = this.lookResult.block;
     const brokenId = this.lookResult.id;
