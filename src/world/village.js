@@ -71,9 +71,9 @@ const HOUSE_LAYOUT = [
 ];
 
 /** Builds every cottage plus a lamp post at the village center (so the
- * square stays lit once night — and its ghosts, see world/ghost.js — rolls
- * in). See world/animals.js's 'villager' type and world/golem.js for the
- * NPCs spawned here (main.js wires both up alongside this call). */
+ * square stays lit at night). See world/animals.js's 'villager' type and
+ * world/golem.js for the NPCs spawned here (main.js wires both up
+ * alongside this call). */
 export function buildVillage(world, village) {
   for (const { dx, dz, doorFacing } of HOUSE_LAYOUT) {
     buildHouse(world, village.x + dx, village.z + dz, doorFacing);

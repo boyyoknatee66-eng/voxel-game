@@ -525,10 +525,10 @@ export class Animal {
     });
   }
 
-  /** Called when the player (or an ally like the village golem, for
-   * ghosts) lands a hit. Flashes the model red for a moment; at 0 hp the
-   * animal just flinches (picks a new wander target right away) and its hp
-   * resets, rather than being removed — see the class comment above. */
+  /** Called when the player lands a punch. Flashes the model red for a
+   * moment; at 0 hp the animal just flinches (picks a new wander target
+   * right away) and its hp resets, rather than being removed — see the
+   * class comment above. */
   takeDamage(amount = 1) {
     this.hp -= amount;
     this.hitFlash = 0.25;

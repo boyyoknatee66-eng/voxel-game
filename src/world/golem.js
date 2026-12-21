@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { BLOCK, BLOCK_DATA } from './blocks.js';
 
 // The village golem: a bulky guardian of stacked granite-and-moss blocks
-// that patrols the village square and actively defends it. Unlike the
-// forest/stone guardians (world/guardian.js, world/stoneGuardian.js), which
-// just wander ambiently with no combat, this one watches for nearby ghosts
-// (world/ghost.js) and marches over to smash them, protecting both the
-// villagers and the player. Built the same low-poly voxel way as the other
-// landmark guardians: a THREE.Group of unit cubes, legs tagged in
-// userData.legs for the walk swing, reusing the stone guardian's granite
-// palette so it reads as part of the same "golem" family.
+// that patrols the village square. It still accepts a list of hostile
+// targets to chase and smash (update()'s `ghosts` param — named for the
+// original night-hazard mob this was built to fight, now removed), so
+// nothing more than passing it an empty list is needed to reuse that chase
+// behavior later. With nothing hostile around, it just wanders the square
+// like a plain Animal would. Built the same low-poly voxel way as the other
+// landmark guardians (world/guardian.js, world/stoneGuardian.js): a
+// THREE.Group of unit cubes, legs tagged in userData.legs for the walk
+// swing, reusing the stone guardian's granite palette so it reads as part
+// of the same "golem" family.
 
 function colorOf(blockId) {
   return BLOCK_DATA[blockId].colors.top;
