@@ -375,6 +375,99 @@ function makeBird() {
   return group;
 }
 
+// An owl: a rounder, more upright flier than the plain bird above, with a
+// flat facial disc, big round eyes, and little ear tufts. Takes a color
+// palette so the Blue Meadow's owls (see world/zoo.js's BLUE_MEADOW) can
+// reuse the same build with a cold blue coat instead of a second copy of
+// the model.
+function makeOwlMesh(palette) {
+  const { body, belly, face, eye, beak, accent } = palette;
+  const group = new THREE.Group();
+
+  const bodyBox = box(0.3, 0.34, 0.26, body, 0, 0, 0);
+  const bellyBox = box(0.22, 0.22, 0.18, belly, 0, -0.04, 0.06);
+  const faceDisc = box(0.26, 0.2, 0.06, face, 0, 0.14, 0.14);
+  const eyeL = box(0.08, 0.08, 0.04, eye, -0.08, 0.16, 0.18);
+  const eyeR = box(0.08, 0.08, 0.04, eye, 0.08, 0.16, 0.18);
+  const pupilL = box(0.03, 0.03, 0.02, 0x14100c, -0.08, 0.16, 0.205);
+  const pupilR = box(0.03, 0.03, 0.02, 0x14100c, 0.08, 0.16, 0.205);
+  const beakBox = box(0.06, 0.06, 0.08, beak, 0, 0.1, 0.19);
+  const earL = box(0.05, 0.08, 0.04, accent, -0.1, 0.24, 0.1);
+  const earR = box(0.05, 0.08, 0.04, accent, 0.1, 0.24, 0.1);
+  const wingL = box(0.1, 0.26, 0.2, accent, 0.18, 0, 0);
+  const wingR = box(0.1, 0.26, 0.2, accent, -0.18, 0, 0);
+  const tail = box(0.16, 0.08, 0.14, accent, 0, -0.1, -0.16);
+
+  group.add(bodyBox, bellyBox, faceDisc, eyeL, eyeR, pupilL, pupilR, beakBox, earL, earR, wingL, wingR, tail);
+  group.userData.wings = [wingL, wingR];
+  return group;
+}
+
+const OWL_PALETTE = { body: 0x7a5a3a, belly: 0xd9c49a, face: 0xc9ad78, eye: 0xf0d840, beak: 0x3a2a1a, accent: 0x5c4228 };
+// The Blue Meadow's resident owls — same build, a cold blue coat instead
+// (see world/zoo.js's BLUE_MEADOW).
+const BLUE_OWL_PALETTE = { body: 0x3f6fd6, belly: 0xcfe3ff, face: 0x8fb8ff, eye: 0xfff2a0, beak: 0x1a2a4a, accent: 0x2d4fae };
+
+function makeOwl() {
+  return makeOwlMesh(OWL_PALETTE);
+}
+
+function makeBlueOwl() {
+  return makeOwlMesh(BLUE_OWL_PALETTE);
+}
+
+// A horse: a taller, leaner quadruped than the others above, with a mane
+// and tail.
+function makeHorse() {
+  const group = new THREE.Group();
+  const coat = 0x7a4a2a;
+  const mane = 0x2a1a10;
+  const hoof = 0x1c140c;
+
+  const legs = legsAt(
+    [[0.22, 0.4, 0.3], [-0.22, 0.4, 0.3], [0.22, 0.4, -0.3], [-0.22, 0.4, -0.3]],
+    0.14, 0.55, 0.14, hoof,
+  );
+  const body = box(0.42, 0.42, 0.7, coat, 0, 0.72, 0);
+  const neck = box(0.22, 0.4, 0.2, coat, 0, 1.0, 0.42);
+  const head = box(0.2, 0.22, 0.34, coat, 0, 1.22, 0.62);
+  const maneBox = box(0.08, 0.3, 0.3, mane, 0, 1.08, 0.3);
+  const tail = box(0.08, 0.3, 0.1, mane, 0, 0.75, -0.38);
+  const earL = box(0.05, 0.08, 0.05, coat, -0.07, 1.36, 0.58);
+  const earR = box(0.05, 0.08, 0.05, coat, 0.07, 1.36, 0.58);
+
+  group.add(...legs, body, neck, head, maneBox, tail, earL, earR);
+  group.userData.legs = legs;
+  return group;
+}
+
+// A deer: slimmer than the horse, with small forked antlers and a short
+// white tail flash.
+function makeDeer() {
+  const group = new THREE.Group();
+  const coat = 0xb07a45;
+  const belly = 0xe8d9ae;
+  const antler = 0x6b5a3f;
+
+  const legs = legsAt(
+    [[0.16, 0.34, 0.24], [-0.16, 0.34, 0.24], [0.16, 0.34, -0.24], [-0.16, 0.34, -0.24]],
+    0.1, 0.48, 0.1, coat,
+  );
+  const body = box(0.3, 0.3, 0.56, coat, 0, 0.58, 0);
+  const bellyBox = box(0.22, 0.14, 0.4, belly, 0, 0.47, 0);
+  const neck = box(0.16, 0.3, 0.16, coat, 0, 0.8, 0.3);
+  const head = box(0.16, 0.18, 0.26, coat, 0, 0.98, 0.46);
+  const tail = box(0.08, 0.1, 0.06, 0xf4f0e6, 0, 0.6, -0.3);
+  const antlerL1 = box(0.04, 0.16, 0.04, antler, -0.06, 1.14, 0.42);
+  const antlerR1 = box(0.04, 0.16, 0.04, antler, 0.06, 1.14, 0.42);
+  const antlerL2 = box(0.1, 0.04, 0.04, antler, -0.1, 1.2, 0.42);
+  const antlerR2 = box(0.1, 0.04, 0.04, antler, 0.1, 1.2, 0.42);
+
+  group.add(...legs, body, bellyBox, neck, head, tail, antlerL1, antlerR1, antlerL2, antlerR2);
+  group.userData.legs = legs;
+  return group;
+}
+
 // ------------------------------------------------------------- Village ---
 
 // A plain villager NPC (world/zoo.js's VILLAGE, built out in
@@ -444,6 +537,16 @@ export const ANIMAL_TYPES = {
   // Flies well above most other creatures, scattered loosely across the
   // whole island rather than tied to one zone — see AnimalManager.spawnZoo.
   bird: { build: makeBird, speed: 2.4, scale: 1, movement: 'flying', wanderRadius: 24, hover: [3, 9] },
+  // Owls perch lower and slower than the plain birds, scattered near the
+  // treetops; the Blue Meadow gets its own blue-feathered flock (see
+  // world/zoo.js's BLUE_MEADOW).
+  owl: { build: makeOwl, speed: 1.6, scale: 1.8, movement: 'flying', wanderRadius: 18, hover: [2, 5] },
+  blueOwl: { build: makeBlueOwl, speed: 1.6, scale: 1.8, movement: 'flying', wanderRadius: 10, hover: [2, 5] },
+  // Horses and deer: open-ground grazers, faster than the other land
+  // animals. Horses graze near the village pasture; deer roam the wooded
+  // zones (see AnimalManager.spawnZoo).
+  horse: { build: makeHorse, speed: 2.6, scale: 1, movement: 'ground', wanderRadius: 14 },
+  deer: { build: makeDeer, speed: 2.2, scale: 1, movement: 'ground', wanderRadius: 16 },
   // Village
   // Wanders the village square — see world/zoo.js's VILLAGE and
   // world/village.js. Effectively unkillable (very high hp): a punch still
@@ -690,9 +793,13 @@ export class AnimalManager {
     this._spawnNear('caterpillar', ZONES.ratInsect.x, ZONES.ratInsect.z, 3, 9);
     this._spawnNear('ant', ZONES.ratInsect.x, ZONES.ratInsect.z, 6, 7);
 
-    // Birds scattered loosely across the whole island rather than tied to
-    // one exhibit zone.
+    // Birds and owls scattered loosely across the whole island rather than
+    // tied to one exhibit zone.
     this._spawnNear('bird', 0, 0, 10, 70);
+    this._spawnNear('owl', 0, 0, 5, 60);
+
+    // Deer roam the giraffe grove's open woodland alongside the giraffes.
+    this._spawnNear('deer', ZONES.giraffe.x, ZONES.giraffe.z, 4, 20);
   }
 
   /** Spawns a handful of wandering villagers around a point — see
@@ -700,6 +807,13 @@ export class AnimalManager {
    * the cottages are built). */
   spawnVillagers(cx, cz, count, radius) {
     this._spawnNear('villager', cx, cz, count, radius);
+  }
+
+  /** Generic wrapper around _spawnNear for new zones (the village's
+   * horses, the Blue Meadow's owls, ...) that don't need their own named
+   * method — see world/zoo.js for the zone coordinates. */
+  spawnGroup(type, cx, cz, count, radius) {
+    this._spawnNear(type, cx, cz, count, radius);
   }
 
   /** Populates the Magic Forest clearing: winged frogs flitting low over

@@ -1,18 +1,10 @@
 import { BLOCK } from './blocks.js';
 
 // A small cluster of simple timber-and-plaster cottages, built directly out
-// of voxel blocks the same way the entrance gate/statue are baked into the
-// terrain (see terrain.js) — real collision, so the player can walk in and
-// out of them. Unlike the gate/statue, these are placed once at world
-// startup (see main.js) rather than during chunk generation, since the
-// village doesn't need to be regenerated procedurally the way the terrain
-// does. It must be called after the chunks around world/zoo.js's VILLAGE
-// are already loaded, since World.setBlock is a no-op on an unloaded chunk.
-//
-// The village sits well inside the flat "zoo island" (see zoo.js/terrain.js
-// — within ISLAND_RADIUS the ground is a perfectly flat plane), so every
-// cottage can safely assume uniform ground height across its whole
-// footprint instead of needing to level its own site first.
+// of voxel blocks, with real collision, so the player can walk in and out of
+// them. Registered through World.addStructure (see main.js), which re-stamps
+// it whenever its chunks are generated again. The village sits inside the flat
+// "zoo island", so every cottage can assume one uniform ground height.
 
 function buildHouse(world, cx, cz, doorFacing = 'south') {
   const half = 2; // 5x5 footprint
@@ -28,6 +20,13 @@ function buildHouse(world, cx, cz, doorFacing = 'south') {
       for (let dy = 0; dy < wallHeight; dy++) {
         world.setBlock(cx + dx, groundY + dy, cz + dz, isCorner ? BLOCK.VILLAGE_TIMBER : BLOCK.VILLAGE_WALL);
       }
+    }
+  }
+
+  // Clear any grass or flowers that sprouted indoors.
+  for (let dx = -half + 1; dx <= half - 1; dx++) {
+    for (let dz = -half + 1; dz <= half - 1; dz++) {
+      for (let dy = 0; dy < wallHeight; dy++) world.setBlock(cx + dx, groundY + dy, cz + dz, BLOCK.AIR);
     }
   }
 

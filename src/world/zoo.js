@@ -52,6 +52,16 @@ export const GUARDIAN_PLAZA_RADIUS = 6;
 // NPCs that live there.
 export const VILLAGE = { x: 54, z: -46, radius: 20, label: 'Village' };
 
+// A strange tinted clearing west of the pond — cobalt-blue ground and
+// flowers, home to a flock of blue owls. See world/blueMeadow.js for the
+// terrain carving and world/animals.js's 'blueOwl' type.
+export const BLUE_MEADOW = { x: -70, z: -5, radius: 16, label: 'Blue Meadow' };
+
+// A sunken lava lake east of the pond, mirroring the Blue Meadow's spot on
+// the opposite side. See world/lavaPit.js for the terrain carving and
+// world/lavaImp.js for the fire-spitting creature that watches over it.
+export const LAVA_PIT = { x: 70, z: -5, radius: 16, label: 'Lava Pit' };
+
 export const PATH_WIDTH = 4.5;
 
 // Each path runs from the pond out to a zone (or the gate). Drawn as a
@@ -65,6 +75,8 @@ export const PATH_SEGMENTS = [
   [POND, STATUE],
   [POND, GUARDIAN],
   [POND, VILLAGE],
+  [POND, BLUE_MEADOW],
+  [POND, LAVA_PIT],
 ];
 
 export function distanceToSegment(px, pz, ax, az, bx, bz) {

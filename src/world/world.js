@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Chunk, CHUNK_SIZE_X, CHUNK_SIZE_Y, CHUNK_SIZE_Z } from './chunk.js';
 import { BLOCK, BLOCK_DATA, isSolid } from './blocks.js';
 import { generateChunk } from './terrain.js';
+import { ISLAND_HEIGHT } from './zoo.js';
 
 function chunkKey(cx, cz) {
   return `${cx},${cz}`;
@@ -25,6 +26,35 @@ export class World {
     // Real THREE.PointLights for every placed glow block (see
     // blocks.js's BLOCK_DATA[...].light), keyed by "x,y,z" world position.
     this.lights = new Map();
+    // Hand-built structures (village, Blue Meadow, Lava Pit) that are
+    // re-stamped onto a chunk every time it is generated.
+    this.structures = [];
+  }
+
+  /** Registers a structure builder and applies it to the loaded chunks. It
+   * receives an object with setBlock and getSurfaceHeight, and must only be
+   * used on the flat zoo island. */
+  addStructure(build) {
+    this.structures.push(build);
+    for (const chunk of this.chunks.values()) {
+      if (this._stamp(chunk, build)) this.queueRebuild(chunk);
+    }
+  }
+
+  // Runs one builder, keeping only the blocks that fall inside `chunk`.
+  _stamp(chunk, build) {
+    let touched = false;
+    build({
+      getSurfaceHeight: () => ISLAND_HEIGHT + 1,
+      setBlock: (x, y, z, id) => {
+        const { cx, cz, lx, lz } = this.worldToLocal(x, z);
+        if (cx !== chunk.cx || cz !== chunk.cz) return;
+        chunk.setBlock(lx, y, lz, id);
+        this._updateLightAt(x, y, z, id);
+        touched = true;
+      },
+    });
+    return touched;
   }
 
   getOrCreateChunk(cx, cz) {
@@ -33,6 +63,7 @@ export class World {
     if (!chunk) {
       chunk = new Chunk(this, cx, cz);
       generateChunk(chunk, this.seed);
+      for (const build of this.structures) this._stamp(chunk, build);
       this.chunks.set(key, chunk);
       this.buildQueue.push(chunk);
     }

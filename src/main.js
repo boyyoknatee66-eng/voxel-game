@@ -4,13 +4,16 @@ import { Player } from './player/player.js';
 import { Interaction } from './player/interaction.js';
 import { TouchControls, isTouchDevice } from './player/touch-controls.js';
 import { AnimalManager } from './world/animals.js';
-import { SPAWN_POINT, VILLAGE } from './world/zoo.js';
+import { SPAWN_POINT, VILLAGE, BLUE_MEADOW, LAVA_PIT, ISLAND_HEIGHT } from './world/zoo.js';
 import { WARP_LINKS, WARP_PAD_RADIUS } from './world/magicForest.js';
 import { EggManager } from './world/dragonEgg.js';
 import { BabyDragonManager } from './world/babyDragon.js';
 import { KnightStatueManager } from './world/knightStatue.js';
 import { buildVillage } from './world/village.js';
 import { GolemManager } from './world/golem.js';
+import { buildBlueMeadow } from './world/blueMeadow.js';
+import { buildLavaPit } from './world/lavaPit.js';
+import { EmberBoxManager } from './world/lavaImp.js';
 import { BLOCK, BLOCK_DATA } from './world/blocks.js';
 
 const app = document.getElementById('app');
@@ -706,12 +709,44 @@ animals.spawnMagicForest();
 // VILLAGE) with wandering villagers and a golem (world/golem.js) that
 // patrols the square.
 
-buildVillage(world, VILLAGE);
+world.addStructure((w) => buildVillage(w, VILLAGE));
 animals.spawnVillagers(VILLAGE.x, VILLAGE.z, 6, 14);
 
 const golems = new GolemManager(world, scene);
 golems.spawn(VILLAGE.x - 4, VILLAGE.z + 2);
 golems.spawn(VILLAGE.x + 5, VILLAGE.z - 3);
+
+// A few horses graze the village pasture alongside the cottages.
+animals.spawnGroup('horse', VILLAGE.x, VILLAGE.z, 3, 18);
+
+// --- Blue Meadow ---------------------------------------------------------
+// A patch of cobalt-blue ground and flowers (world/blueMeadow.js, at
+// world/zoo.js's BLUE_MEADOW) with its own flock of blue owls.
+
+world.addStructure((w) => buildBlueMeadow(w, BLUE_MEADOW));
+animals.spawnGroup('blueOwl', BLUE_MEADOW.x, BLUE_MEADOW.z, 5, 12);
+
+// --- Lava Pit --------------------------------------------------------------
+// A sunken lava lake (world/lavaPit.js, at world/zoo.js's LAVA_PIT) ringed
+// by Ember Boxes — stationary orange creatures that periodically spit a
+// burst of fire (world/lavaImp.js). Purely a visual flourish; they don't
+// deal damage.
+
+world.addStructure((w) => buildLavaPit(w, LAVA_PIT));
+const lavaGlow = new THREE.PointLight(0xff6a1a, 60, 24);
+lavaGlow.position.set(LAVA_PIT.x, ISLAND_HEIGHT + 3, LAVA_PIT.z);
+scene.add(lavaGlow);
+const emberBoxes = new EmberBoxManager(world, scene);
+const EMBER_BOX_COUNT = 5;
+for (let i = 0; i < EMBER_BOX_COUNT; i++) {
+  const angle = (i / EMBER_BOX_COUNT) * Math.PI * 2;
+  const dist = LAVA_PIT.radius * 0.55 + 1.8; // on the stone shore
+  const x = LAVA_PIT.x + Math.cos(angle) * dist;
+  const z = LAVA_PIT.z + Math.sin(angle) * dist;
+  // Face back toward the lava (a mesh's front is +z, turned around y).
+  const headingDeg = (Math.atan2(-Math.cos(angle), -Math.sin(angle)) * 180) / Math.PI;
+  emberBoxes.spawn(x, z, headingDeg);
+}
 
 // --- Combat: attacking animals & villagers --------------------------------
 // A plain left click / ⛏ tap normally breaks whatever block you're looking
@@ -907,6 +942,7 @@ function animate() {
   // patrols/wanders — its update still takes a ghost list to hunt, so it's
   // simply given an empty one.
   if (!frozen) golems.update(dt, []);
+  if (!frozen) emberBoxes.update(dt);
 
   camera.getWorldDirection(_playerForward);
   if (!frozen) dragonManager.update(dt, player.position, _playerForward);

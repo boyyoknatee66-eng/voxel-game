@@ -72,6 +72,14 @@ export const BLOCK = {
   VILLAGE_TIMBER: 41,
   VILLAGE_ROOF: 42,
   VILLAGE_ROOF_DARK: 43,
+  // The Blue Meadow: a strange tinted clearing (see world/blueMeadow.js)
+  // with cobalt-blue ground cover and matching flowers, home to a flock of
+  // blue owls.
+  BLUE_DIRT: 44,
+  BLUE_FLOWER: 45,
+  // Molten rock for the Lava Pit (see world/lavaPit.js). Solid like Glowstone
+  // (so the player can't wade into it).
+  LAVA: 46,
 };
 
 // Non-block hotbar entries: tools/objects placed or used in a way that
@@ -378,6 +386,25 @@ export const BLOCK_DATA = {
   [BLOCK.VILLAGE_ROOF_DARK]: {
     name: 'Cottage Roof (shade)',
     colors: colorSet(0x7d3122, 0x7d3122, 0x69291d),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.BLUE_DIRT]: {
+    name: 'Blue Dirt',
+    colors: colorSet(0x3a5fd0, 0x2a4aa8, 0x3350bc),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.BLUE_FLOWER]: {
+    name: 'Blue Flower',
+    colors: colorSet(0x5ab0ff, 0x5ab0ff, 0x5ab0ff),
+    solid: false,
+    transparent: true,
+    cross: true,
+  },
+  [BLOCK.LAVA]: {
+    name: 'Lava',
+    colors: colorSet(0xff7320, 0xb33c12, 0xe85a1a),
     solid: true,
     transparent: false,
   },
