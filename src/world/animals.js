@@ -1,3 +1,4 @@
+import { makeFirefly } from './firefly.js';
 import * as THREE from 'three';
 import { POND, ZONES, GUARDIAN, SEA_LEVEL } from './zoo.js';
 import { makeGuardianMesh } from './guardian.js';
@@ -547,6 +548,8 @@ export const ANIMAL_TYPES = {
   // zones (see AnimalManager.spawnZoo).
   horse: { build: makeHorse, speed: 2.6, scale: 1, movement: 'ground', wanderRadius: 14 },
   deer: { build: makeDeer, speed: 2.2, scale: 1, movement: 'ground', wanderRadius: 16 },
+  // Glows in the dark (world/firefly.js).
+  firefly: { build: makeFirefly, speed: 0.7, scale: 1, movement: 'flying', wanderRadius: 7, hover: [0.9, 2.6] },
   // Village
   // Wanders the village square — see world/zoo.js's VILLAGE and
   // world/village.js. Effectively unkillable (very high hp): a punch still
@@ -720,6 +723,8 @@ export class Animal {
         leg.rotation.x = i % 2 === 0 ? swing : -swing;
       });
     }
+
+    this.mesh.userData.animate?.(dt);
 
     const wings = this.mesh.userData.wings;
     if (wings) {

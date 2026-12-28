@@ -9,6 +9,7 @@ import { WARP_LINKS, WARP_PAD_RADIUS } from './world/magicForest.js';
 import { EggManager } from './world/dragonEgg.js';
 import { BabyDragonManager } from './world/babyDragon.js';
 import { KnightStatueManager } from './world/knightStatue.js';
+import { setFireflyNight } from './world/firefly.js';
 import { buildVillage } from './world/village.js';
 import { GolemManager } from './world/golem.js';
 import { buildBlueMeadow } from './world/blueMeadow.js';
@@ -748,6 +749,15 @@ for (let i = 0; i < EMBER_BOX_COUNT; i++) {
   emberBoxes.spawn(x, z, headingDeg);
 }
 
+// --- Fireflies -------------------------------------------------------------
+// They glow after dark (world/firefly.js): a swarm by the start point, a
+// scattering around the pond, and smaller ones at the other places to visit.
+animals.spawnGroup('firefly', SPAWN_POINT.x, SPAWN_POINT.z - 6, 16, 12);
+animals.spawnGroup('firefly', 0, 0, 20, 45);
+for (const zone of [VILLAGE, BLUE_MEADOW, LAVA_PIT]) {
+  animals.spawnGroup('firefly', zone.x, zone.z, 8, zone.radius);
+}
+
 // --- Combat: attacking animals & villagers --------------------------------
 // A plain left click / ⛏ tap normally breaks whatever block you're looking
 // at (see player/interaction.js's breakBlock) — but if a living thing (any
@@ -934,6 +944,8 @@ function animate() {
   // day and night; also keeps the sun's shadow frustum following the
   // player so shadows stay sharp without covering the whole world.
   const dayPhase = updateDayNight(frozen ? 0 : dt, player.position);
+
+  setFireflyNight(dayPhase === 'Night');
 
   world.update(player.position);
   if (!frozen) animals.update(dt);
