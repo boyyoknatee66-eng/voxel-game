@@ -9,6 +9,7 @@ import { WARP_LINKS, WARP_PAD_RADIUS } from './world/magicForest.js';
 import { EggManager } from './world/dragonEgg.js';
 import { BabyDragonManager } from './world/babyDragon.js';
 import { KnightStatueManager } from './world/knightStatue.js';
+import { SkyBodies } from './world/skyBodies.js';
 import { setFireflyNight } from './world/firefly.js';
 import { buildVillage } from './world/village.js';
 import { GolemManager } from './world/golem.js';
@@ -89,6 +90,8 @@ const _sunColor = new THREE.Color();
 const _ambSkyColor = new THREE.Color();
 const _ambGroundColor = new THREE.Color();
 
+const skyBodies = new SkyBodies(scene);
+
 function updateDayNight(dt, playerPosition) {
   dayTime = (dayTime + dt) % DAY_LENGTH;
   const t = dayTime / DAY_LENGTH;
@@ -122,6 +125,7 @@ function updateDayNight(dt, playerPosition) {
     playerPosition.z + Math.sin(angle) * sunDistance,
   );
   sun.target.position.copy(playerPosition);
+  skyBodies.update(angle, playerPosition);
 
   return dayFactor > 0.08 ? 'Day' : 'Night';
 }
