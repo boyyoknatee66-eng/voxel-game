@@ -86,6 +86,9 @@ export const BLOCK = {
   DARK_WOOD: 49,
   GLASS: 50,
   ROOF_TAN: 51,
+  // Upgrade Factory materials (see world/factory.js).
+  METAL: 52,
+  HAZARD: 53,
 };
 
 // Non-block hotbar entries: tools/objects placed or used in a way that
@@ -441,6 +444,18 @@ export const BLOCK_DATA = {
   [BLOCK.ROOF_TAN]: {
     name: 'Roof Tile',
     colors: colorSet(0xd8c49a, 0xd8c49a, 0xd8c49a),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.METAL]: {
+    name: 'Metal Plate',
+    colors: colorSet(0x8d99a6, 0x77828e, 0x66707a),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.HAZARD]: {
+    name: 'Hazard Plate',
+    colors: colorSet(0xf2b705, 0xd9a204, 0xb88a03),
     solid: true,
     transparent: false,
   },

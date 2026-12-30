@@ -62,6 +62,10 @@ export const BLUE_MEADOW = { x: -70, z: -5, radius: 16, label: 'Blue Meadow' };
 // world/lavaImp.js for the fire-spitting creature that watches over it.
 export const LAVA_PIT = { x: 70, z: -5, radius: 16, label: 'Lava Pit' };
 
+// The Upgrade Factory (world/factory.js) and the mech's pad beside its door.
+export const FACTORY = { x: 30, z: 68, radius: 14, label: 'Factory', groundY: ISLAND_HEIGHT + 1 };
+export const MECH_PAD = { x: 38, z: 58 };
+
 export const PATH_WIDTH = 4.5;
 
 // Each path runs from the pond out to a zone (or the gate). Drawn as a
@@ -77,6 +81,7 @@ export const PATH_SEGMENTS = [
   [POND, VILLAGE],
   [POND, BLUE_MEADOW],
   [POND, LAVA_PIT],
+  [POND, FACTORY],
 ];
 
 export function distanceToSegment(px, pz, ax, az, bx, bz) {

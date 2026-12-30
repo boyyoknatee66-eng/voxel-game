@@ -4,19 +4,21 @@ import { Player } from './player/player.js';
 import { Interaction } from './player/interaction.js';
 import { TouchControls, isTouchDevice } from './player/touch-controls.js';
 import { AnimalManager } from './world/animals.js';
-import { SPAWN_POINT, VILLAGE, BLUE_MEADOW, LAVA_PIT, ISLAND_HEIGHT } from './world/zoo.js';
+import { SPAWN_POINT, VILLAGE, BLUE_MEADOW, LAVA_PIT, ISLAND_HEIGHT, FACTORY, MECH_PAD } from './world/zoo.js';
 import { WARP_LINKS, WARP_PAD_RADIUS } from './world/magicForest.js';
 import { EggManager } from './world/dragonEgg.js';
 import { BabyDragonManager } from './world/babyDragon.js';
 import { KnightStatueManager } from './world/knightStatue.js';
 import { SkyBodies } from './world/skyBodies.js';
 import { setFireflyNight } from './world/firefly.js';
+import { buildFactory, isInsideFactory } from './world/factory.js';
+import { Mech } from './world/mech.js';
 import { buildVillage } from './world/village.js';
 import { GolemManager } from './world/golem.js';
 import { buildBlueMeadow } from './world/blueMeadow.js';
 import { buildLavaPit } from './world/lavaPit.js';
 import { EmberBoxManager } from './world/lavaImp.js';
-import { BLOCK, BLOCK_DATA } from './world/blocks.js';
+import { BLOCK, BLOCK_DATA, isSolid } from './world/blocks.js';
 
 const app = document.getElementById('app');
 const overlay = document.getElementById('overlay');
@@ -244,7 +246,7 @@ function drillBreakAround(cx, cy, cz) {
 }
 
 function onBlockBroken(x, y, z) {
-  if (playerForm === 'drillmaw') drillBreakAround(x, y, z);
+  if (hasForm('drillmaw')) drillBreakAround(x, y, z);
 }
 
 // --- Transform forms --------------------------------------------------
@@ -269,8 +271,21 @@ const FORM_LABELS = {
 };
 
 const FLIGHT_SPEEDS = { dragon: 9, cosmic: 9, voltfin: 13, frostwing: 10 };
+// [walk speed, jump] multipliers for the forms that stay on the ground.
+const GROUND_MOVES = { knight: [1.5, 1.3], drillmaw: [1.25, 1.1], synaptix: [1.1, 1], rollguard: [1.3, 0.9] };
+const FORM_NAMES = {
+  dragon: 'มังกร', knight: 'อัศวิน', cosmic: 'คอสมิค', voltfin: 'โวลต์ฟิน',
+  drillmaw: 'ดริลมอว์', frostwing: 'ฟรอสต์วิง', synaptix: 'ซินแนปติกซ์', rollguard: 'โรลการ์ด',
+};
+const FUSION_KEYS = {
+  KeyG: 'dragon', KeyK: 'knight', KeyC: 'cosmic', KeyV: 'voltfin',
+  KeyM: 'drillmaw', KeyB: 'frostwing', KeyI: 'synaptix', KeyO: 'rollguard',
+};
 
 let playerForm = 'human';
+let fusion = []; // the two forms combined while playerForm is 'fusion'
+const formParts = () => (playerForm === 'fusion' ? fusion : [playerForm]);
+const hasForm = (form) => formParts().includes(form);
 let formMenuOpen = false;
 let freezeTimer = 0; // > 0 while Cosmic's time-freeze is active
 let freezeCooldown = 0;
@@ -297,12 +312,13 @@ function closeFormMenu() {
 }
 
 function openFormMenu() {
+  if (mech.piloted) return;
   formMenuOpen = true;
   formMenuEl.classList.add('visible');
 }
 
 function setPlayerForm(form) {
-  if (form === playerForm) {
+  if (form === playerForm && form !== 'fusion') {
     closeFormMenu();
     return;
   }
@@ -325,7 +341,9 @@ function setPlayerForm(form) {
     shieldLight = null;
   }
   shieldLightTimer = 0;
-  if (form === 'human') {
+  if (form === 'fusion') {
+    showToast(`รวมร่างสำเร็จ: ${fusion.map((f) => FORM_NAMES[f]).join(' + ')}`);
+  } else if (form === 'human') {
     showToast('กลับเป็นร่างมนุษย์แล้ว');
   } else if (form === 'dragon') {
     showToast('แปลงร่างเป็นมังกร! บินได้แล้ว');
@@ -344,7 +362,9 @@ function setPlayerForm(form) {
   } else if (form === 'rollguard') {
     showToast('แปลงร่างเป็นโรลการ์ด! แข็งแกร่งและพุ่งทำลายบล็อกได้');
   }
-  const hint = FORM_LABELS[form];
+  const hint = form === 'fusion'
+    ? `ร่างรวม ${fusion.map((f) => FORM_NAMES[f]).join(' + ')} — ใช้ความสามารถได้ทั้งสองร่าง`
+    : FORM_LABELS[form];
   if (hint) {
     formHintEl.textContent = hint;
     formHintEl.classList.add('visible');
@@ -355,11 +375,16 @@ function setPlayerForm(form) {
   // equivalents (see #btn-freeze/#btn-pulse/#btn-frost/#btn-shield/#btn-ram
   // below) only make sense to show while the matching form is actually
   // active.
-  btnFreeze.classList.toggle('visible', form === 'cosmic');
-  btnPulse.classList.toggle('visible', form === 'voltfin');
-  btnFrost.classList.toggle('visible', form === 'frostwing');
-  btnShield.classList.toggle('visible', form === 'synaptix');
-  btnRam.classList.toggle('visible', form === 'rollguard');
+  // A fused form can have two ability buttons, so stack the visible ones.
+  let slot = 0;
+  for (const [button, name] of [
+    [btnFreeze, 'cosmic'], [btnPulse, 'voltfin'], [btnFrost, 'frostwing'],
+    [btnShield, 'synaptix'], [btnRam, 'rollguard'],
+  ]) {
+    const visible = hasForm(name);
+    button.classList.toggle('visible', visible);
+    button.style.bottom = visible ? `calc(env(safe-area-inset-bottom) + ${200 + 62 * slot++}px)` : '';
+  }
   closeFormMenu();
 }
 
@@ -384,7 +409,7 @@ formMenuCloseEl.addEventListener('touchend', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (!formMenuOpen || !player.isActive()) return;
+  if (!formMenuOpen || fusionOpen || !player.isActive()) return;
   if (e.code === 'KeyH') setPlayerForm('human');
   else if (e.code === 'KeyG') setPlayerForm('dragon');
   else if (e.code === 'KeyK') setPlayerForm('knight');
@@ -409,7 +434,7 @@ const VOLT_PULSE_COOLDOWN = 3;
 
 function triggerFreeze() {
   if (formMenuOpen || !player.isActive()) return;
-  if (playerForm !== 'cosmic' || freezeCooldown > 0) return;
+  if (!hasForm('cosmic') || freezeCooldown > 0) return;
   freezeTimer = FREEZE_DURATION;
   freezeCooldown = FREEZE_COOLDOWN;
   showToast('หยุดเวลา! สิ่งมีชีวิตรอบตัวหยุดนิ่งชั่วคราว');
@@ -417,7 +442,7 @@ function triggerFreeze() {
 
 function triggerVoltPulse() {
   if (formMenuOpen || !player.isActive()) return;
-  if (playerForm !== 'voltfin' || voltPulseCooldown > 0) return;
+  if (!hasForm('voltfin') || voltPulseCooldown > 0) return;
   voltPulseTimer = VOLT_PULSE_DURATION;
   voltPulseCooldown = VOLT_PULSE_COOLDOWN;
   if (!voltPulseLight) {
@@ -438,7 +463,7 @@ const FROST_LIGHT_DURATION = 1.0;
 
 function triggerFrost() {
   if (formMenuOpen || !player.isActive()) return;
-  if (playerForm !== 'frostwing' || frostCooldown > 0) return;
+  if (!hasForm('frostwing') || frostCooldown > 0) return;
   frostCooldown = FROST_COOLDOWN;
   for (const animal of animals.animals) {
     const dx = animal.position.x - player.position.x;
@@ -464,7 +489,7 @@ const SHIELD_LIGHT_DURATION = 0.6;
 
 function triggerShield() {
   if (formMenuOpen || !player.isActive()) return;
-  if (playerForm !== 'synaptix' || shieldCooldown > 0) return;
+  if (!hasForm('synaptix') || shieldCooldown > 0) return;
   shieldCooldown = SHIELD_COOLDOWN;
   for (const animal of animals.animals) {
     const dx = animal.position.x - player.position.x;
@@ -498,7 +523,7 @@ const _ramForward = new THREE.Vector3();
 
 function triggerRam() {
   if (formMenuOpen || !player.isActive()) return;
-  if (playerForm !== 'rollguard' || ramCooldown > 0) return;
+  if (!hasForm('rollguard') || ramCooldown > 0) return;
   ramCooldown = RAM_COOLDOWN;
   camera.getWorldDirection(_ramForward);
   _ramForward.y = 0;
@@ -545,7 +570,7 @@ const interaction = new Interaction(scene, camera, world, renderer.domElement, {
   onBlockBroken,
   onOpenFormMenu: openFormMenu,
   canInteract: () => !dragonManager.isRiding() && !formMenuOpen,
-  tryAttack: () => tryAttack(),
+  tryAttack: () => (mech.piloted ? smashWithMech() : tryAttack()),
 });
 
 function findDragonNearPlayer() {
@@ -580,6 +605,7 @@ function toggleFollowNearestDragon() {
 }
 
 function toggleMountNearestDragon() {
+  if (mech.piloted) return;
   if (dragonManager.isRiding()) {
     const dragon = dragonManager.riding;
     dragonManager.dismount();
@@ -694,7 +720,18 @@ function updateFreeFlight(dt, speed = 9) {
   if (player.keys.sprint) player.position.y -= 6 * dt;
 
   // Stops the player sinking into the terrain while flying low.
-  const floor = world.getSurfaceHeight(Math.floor(player.position.x), Math.floor(player.position.z)) + 1.0;
+  // Indoors (the factory, a house) the floor is the solid block below the
+  // player, not the roof. Inside terrain, lift out to the top of the column.
+  const x = Math.floor(player.position.x);
+  const z = Math.floor(player.position.z);
+  let y = Math.floor(player.position.y);
+  let floor;
+  if (isSolid(world.getBlock(x, y, z))) {
+    floor = world.getSurfaceHeight(x, z) + 1.0;
+  } else {
+    while (y > 0 && !isSolid(world.getBlock(x, y, z))) y--;
+    floor = y + 2.0;
+  }
   if (player.position.y < floor) player.position.y = floor;
 
   player.velocity.set(0, 0, 0);
@@ -761,6 +798,133 @@ animals.spawnGroup('firefly', 0, 0, 20, 45);
 for (const zone of [VILLAGE, BLUE_MEADOW, LAVA_PIT]) {
   animals.spawnGroup('firefly', zone.x, zone.z, 8, zone.radius);
 }
+
+// --- Upgrade Factory: form fusion and the mech -----------------------------
+// Inside the factory (world/factory.js) press U to fuse two forms. Outside,
+// press J next to the robot (world/mech.js) to pilot it.
+
+world.addStructure((w) => buildFactory(w, FACTORY, MECH_PAD));
+const mech = new Mech(world, scene, MECH_PAD.x + 0.5, ISLAND_HEIGHT + 1, MECH_PAD.z + 0.5);
+
+const fusionMenuEl = document.getElementById('fusion-menu');
+const factoryHintEl = document.getElementById('factory-hint');
+const btnFactory = document.getElementById('btn-factory');
+const btnMech = document.getElementById('btn-mech');
+let fusionOpen = false;
+let picks = [];
+
+function renderPicks() {
+  for (const el of fusionMenuEl.querySelectorAll('[data-fuse]')) {
+    el.classList.toggle('picked', picks.includes(el.dataset.fuse));
+  }
+}
+
+function setFusionMenu(open) {
+  fusionOpen = open;
+  formMenuOpen = open; // pauses movement and block actions like the form menu
+  picks = [];
+  renderPicks();
+  fusionMenuEl.classList.toggle('visible', open);
+}
+
+function toggleFusionMenu() {
+  if (!player.isActive()) return;
+  if (fusionOpen) setFusionMenu(false);
+  else if (!formMenuOpen && !mech.piloted && !dragonManager.isRiding() && isInsideFactory(FACTORY, player.position)) {
+    setFusionMenu(true);
+  }
+}
+
+function pickForFusion(form) {
+  picks = picks.includes(form) ? picks.filter((f) => f !== form) : [...picks, form];
+  renderPicks();
+  if (picks.length < 2) return;
+  fusion = picks;
+  setFusionMenu(false);
+  setPlayerForm('fusion');
+}
+
+function unfuse() {
+  setFusionMenu(false);
+  setPlayerForm('human');
+}
+
+function moveAsForm(dt) {
+  const parts = formParts();
+  const flight = Math.max(...parts.map((f) => FLIGHT_SPEEDS[f] ?? 0));
+  if (flight > 0) {
+    updateFreeFlight(dt, flight);
+    return;
+  }
+  player.update(dt, {
+    speedMultiplier: Math.max(...parts.map((f) => GROUND_MOVES[f]?.[0] ?? 1)),
+    jumpMultiplier: Math.max(...parts.map((f) => GROUND_MOVES[f]?.[1] ?? 1)),
+  });
+}
+
+const _mechForward = new THREE.Vector3();
+function mechForward() {
+  camera.getWorldDirection(_mechForward);
+  _mechForward.y = 0;
+  return _mechForward.normalize();
+}
+
+function updatePiloting(dt) {
+  const { x, z } = player.position;
+  player.update(dt, { speedMultiplier: 1.4, jumpMultiplier: 1.3 });
+  const moving = Math.hypot(player.position.x - x, player.position.z - z) > 0.01;
+  mech.follow(dt, player.position, camera, mechForward(), moving);
+  interaction.highlight.visible = false;
+}
+
+function smashWithMech() {
+  mech.smash(player.position, mechForward(), animals.animals);
+  return true; // never fall through to normal block breaking
+}
+
+function toggleMech() {
+  if (!player.isActive() || formMenuOpen || dragonManager.isRiding()) return;
+  if (mech.piloted) {
+    mech.exit(player.position, mechForward());
+    camera.position.copy(player.position);
+    showToast('ออกจากหุ่นยนต์แล้ว');
+  } else if (mech.isNear(player.position)) {
+    setPlayerForm('human');
+    player.velocity.set(0, 0, 0);
+    mech.board(player.position);
+    showToast('ควบคุมหุ่นยนต์! คลิกซ้ายหรือ ⛏ เพื่อทุบ กด J เพื่อออก');
+  }
+}
+
+function updateFactoryUI() {
+  const inside = !mech.piloted && isInsideFactory(FACTORY, player.position);
+  const nearMech = mech.piloted || mech.isNear(player.position);
+  btnFactory.classList.toggle('visible', inside);
+  btnMech.classList.toggle('visible', nearMech);
+  let hint = '';
+  if (mech.piloted) hint = 'หุ่นยนต์: WASD เดิน, คลิกซ้าย/⛏ ทุบ, J ออก';
+  else if (inside) hint = 'โรงงานอัปเกรด: กด U หรือ 🏭 เพื่อรวมร่าง';
+  else if (nearMech) hint = 'กด J หรือ 🤖 เพื่อขึ้นบังคับหุ่นยนต์';
+  factoryHintEl.textContent = hint;
+  factoryHintEl.classList.toggle('visible', hint !== '' && !formMenuOpen);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyU') toggleFusionMenu();
+  else if (e.code === 'KeyJ') toggleMech();
+  else if (fusionOpen && player.isActive()) {
+    if (e.code === 'KeyH') unfuse();
+    else if (FUSION_KEYS[e.code]) pickForFusion(FUSION_KEYS[e.code]);
+  }
+});
+
+btnFactory.addEventListener('click', toggleFusionMenu);
+btnMech.addEventListener('click', toggleMech);
+for (const el of fusionMenuEl.querySelectorAll('[data-fuse]')) {
+  el.addEventListener('click', () => pickForFusion(el.dataset.fuse));
+}
+document.getElementById('fusion-unfuse').addEventListener('click', unfuse);
+document.getElementById('fusion-close').addEventListener('click', () => setFusionMenu(false));
 
 // --- Combat: attacking animals & villagers --------------------------------
 // A plain left click / ⛏ tap normally breaks whatever block you're looking
@@ -911,31 +1075,15 @@ function animate() {
   if (player.isActive() && !formMenuOpen) {
     if (riding) {
       updateRiding(dt);
-    } else if (
-      playerForm === 'dragon' ||
-      playerForm === 'cosmic' ||
-      playerForm === 'voltfin' ||
-      playerForm === 'frostwing'
-    ) {
-      updateFreeFlight(dt, FLIGHT_SPEEDS[playerForm]);
-      interaction.update();
-    } else if (playerForm === 'knight') {
-      player.update(dt, { speedMultiplier: 1.5, jumpMultiplier: 1.3 });
-      interaction.update();
-    } else if (playerForm === 'drillmaw') {
-      player.update(dt, { speedMultiplier: 1.25, jumpMultiplier: 1.1 });
-      interaction.update();
-    } else if (playerForm === 'synaptix') {
-      player.update(dt, { speedMultiplier: 1.1, jumpMultiplier: 1.0 });
-      interaction.update();
-    } else if (playerForm === 'rollguard') {
-      player.update(dt, { speedMultiplier: 1.3, jumpMultiplier: 0.9 });
-      interaction.update();
+    } else if (mech.piloted) {
+      updatePiloting(dt);
     } else {
-      player.update(dt);
+      moveAsForm(dt);
       interaction.update();
     }
   }
+  mech.update(dt);
+  updateFactoryUI();
 
   // Cosmic's time-freeze: while active, every living thing except the
   // player (and the sun) pauses — animals, awakened knight guardians, and
