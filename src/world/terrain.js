@@ -25,6 +25,7 @@ import {
   WARP_PAD_FOOTPRINT,
   distanceToMagicForest,
 } from './magicForest.js';
+import { buildElephantHouse } from './house.js';
 
 export { ISLAND_CENTER };
 
@@ -155,6 +156,7 @@ export function generateChunk(chunk, seed) {
   buildGate(chunk, wx0, wz0);
   buildStatue(chunk, wx0, wz0);
   buildWarpPads(chunk, wx0, wz0);
+  buildElephantHouse(chunk, wx0, wz0);
   // Runs last so grass/flowers never sprout on top of a structure voxel
   // placed by any of the functions above (gate pillars, the statue, warp
   // pad paving) — by this point every cell any of them claimed is already

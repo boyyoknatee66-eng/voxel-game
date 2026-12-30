@@ -80,6 +80,12 @@ export const BLOCK = {
   // Molten rock for the Lava Pit (see world/lavaPit.js). Solid like Glowstone
   // (so the player can't wade into it).
   LAVA: 46,
+  // Materials for the elephant zone's house (see world/house.js).
+  BRICK: 47,
+  BRICK_LIGHT: 48,
+  DARK_WOOD: 49,
+  GLASS: 50,
+  ROOF_TAN: 51,
 };
 
 // Non-block hotbar entries: tools/objects placed or used in a way that
@@ -405,6 +411,36 @@ export const BLOCK_DATA = {
   [BLOCK.LAVA]: {
     name: 'Lava',
     colors: colorSet(0xff7320, 0xb33c12, 0xe85a1a),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.BRICK]: {
+    name: 'Brick',
+    colors: colorSet(0x9c3b2e, 0x9c3b2e, 0x9c3b2e),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.BRICK_LIGHT]: {
+    name: 'Light Brick',
+    colors: colorSet(0xe3d9c4, 0xe3d9c4, 0xe3d9c4),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.DARK_WOOD]: {
+    name: 'Dark Wood',
+    colors: colorSet(0x3b2a1a, 0x3b2a1a, 0x3b2a1a),
+    solid: true,
+    transparent: false,
+  },
+  [BLOCK.GLASS]: {
+    name: 'Glass',
+    colors: colorSet(0xbfe3f0, 0xbfe3f0, 0xbfe3f0),
+    solid: true,
+    transparent: true,
+  },
+  [BLOCK.ROOF_TAN]: {
+    name: 'Roof Tile',
+    colors: colorSet(0xd8c49a, 0xd8c49a, 0xd8c49a),
     solid: true,
     transparent: false,
   },
